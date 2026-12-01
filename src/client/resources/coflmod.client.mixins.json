@@ -7,6 +7,7 @@
     "BazaarChartComponentMixin",
     "LoreSettingsMixin",
     "ExpectCommandMixin",
+    "ReconnectAfterConnectMixin",
     "TabListCustomisationMixin",
     "ChatScreenMixin",
     "ClientPlayerEntityMixin",
