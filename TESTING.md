@@ -43,8 +43,8 @@ classes loaded, auction ownership and pre-player login-refresh assertions passed
 exited without its shutdown watchdog. The temporary test helper was removed afterward. CoflSkyCore
 commit `911eb057e4` fixed the background workers that previously prevented shutdown; its regression
 tests also cover first-message batching and worker reuse after disconnect. The bundled core is now
-pinned to `de6d0e7b2b`, which reports socket protocol version 2.0.1 and adds `shareitem` to the
-bundled command autocomplete.
+pinned to `851eb48e28`, which reports socket protocol version 2.0.1, adds `shareitem` to the
+bundled command autocomplete and reconnects after a drop following `/cofl connect`.
 
 ## Regression baseline
 
