@@ -1,17 +1,29 @@
 package CoflCore.network;
 
+import CoflCore.CoflSkyCommand;
 import CoflCore.commands.Command;
 import CoflCore.commands.CommandType;
 import CoflCore.commands.RawCommand;
+import CoflCore.misc.SessionManager;
+import org.java_websocket.WebSocket;
+import org.java_websocket.handshake.ClientHandshake;
+import org.java_websocket.server.WebSocketServer;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URI;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -21,6 +33,52 @@ import static org.junit.Assert.assertTrue;
  * wait on the connection lifecycle lock.
  */
 public class WSClientWrapperTest {
+
+    @Rule public TemporaryFolder sessions = new TemporaryFolder();
+
+    /** The backend also sends this command to move players to another region. */
+    @Test
+    public void droppedConnectionIsReopenedAfterConnectCommand() throws Exception {
+        var previousWrapper = CoflCore.CoflCore.Wrapper;
+        var previousPath = SessionManager.mainPath;
+        var wrapper = new WSClientWrapper(new String[0]);
+        var server = new LoopbackServer();
+        CoflCore.CoflCore.Wrapper = wrapper;
+        SessionManager.setMainPath(sessions.getRoot().toPath());
+        server.start();
+        try {
+            assertTrue("server did not start", server.started.await(10, TimeUnit.SECONDS));
+            CoflSkyCommand.connect(
+                    new String[]{"connect", "ws://127.0.0.1:" + server.getPort() + "/modsocket"}, "Player");
+            WebSocket first = server.opened.poll(10, TimeUnit.SECONDS);
+            assertNotNull("connect did not reach the server", first);
+
+            first.closeConnection(1006, "dropped without a close frame");
+
+            assertNotNull("the connection was not reopened after the drop",
+                    server.opened.poll(10, TimeUnit.SECONDS));
+        } finally {
+            wrapper.stop();
+            server.stop(1000);
+            SessionManager.setMainPath(previousPath);
+            CoflCore.CoflCore.Wrapper = previousWrapper;
+        }
+    }
+
+    private static class LoopbackServer extends WebSocketServer {
+        final CountDownLatch started = new CountDownLatch(1);
+        final BlockingQueue<WebSocket> opened = new LinkedBlockingQueue<>();
+
+        LoopbackServer() {
+            super(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+        }
+
+        @Override public void onStart() { started.countDown(); }
+        @Override public void onOpen(WebSocket socket, ClientHandshake handshake) { opened.add(socket); }
+        @Override public void onClose(WebSocket socket, int code, String reason, boolean remote) { }
+        @Override public void onMessage(WebSocket socket, String message) { }
+        @Override public void onError(WebSocket socket, Exception error) { error.printStackTrace(); }
+    }
 
     @Test
     public void disconnectStopsAWrapperEvenWhileItIsReconnecting() {

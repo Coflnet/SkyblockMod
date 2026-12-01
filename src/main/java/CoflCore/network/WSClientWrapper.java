@@ -152,6 +152,8 @@ public class WSClientWrapper {
     }
     
     public boolean initializeNewSocketWithFallback(String uriPrefix, String username) {
+        // connect stops the previous socket first; without this, later drops look like manual stops
+        wantToStop = false;
     	if (initializeNewSocket(uriPrefix, username)) {
     		return true;
     	}
