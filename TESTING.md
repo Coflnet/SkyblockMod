@@ -42,9 +42,11 @@ The core lifecycle fix was smoke-tested with a 2.0.0 build in Prism's Minecraft 
 classes loaded, auction ownership and pre-player login-refresh assertions passed, and Minecraft
 exited without its shutdown watchdog. The temporary test helper was removed afterward. CoflSkyCore
 commit `911eb057e4` fixed the background workers that previously prevented shutdown; its regression
-tests also cover first-message batching and worker reuse after disconnect. The bundled core is now
-pinned to `851eb48e28`, which reports socket protocol version 2.0.1, adds `shareitem` to the
-bundled command autocomplete and reconnects after a drop following `/cofl connect`.
+tests also cover first-message batching and worker reuse after disconnect. The former CoflSkyCore
+library is now part of the mod: its code lives in `src/client/java/CoflCore` and its JUnit 4 tests in
+`src/test/java/CoflCore` (imported with their history from `851eb48e28`, which adds `shareitem` to
+the bundled command autocomplete and reconnects after a drop following `/cofl connect`). It reports
+socket protocol version 2.0.2.
 
 ## Regression baseline
 

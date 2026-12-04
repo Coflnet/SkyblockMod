@@ -5,7 +5,7 @@ It provides in-game access to [sky.coflnet.com](https://sky.coflnet.com) auction
 
 For the Forge edition, see [Coflnet/Skyblockmod](https://github.com/Coflnet/Skyblockmod).
 
-Current version: **2.0.1** | [Releases](https://github.com/Coflnet/SkyblockModFabric/releases)
+Current version: **2.0.2** | [Releases](https://github.com/Coflnet/SkyblockModFabric/releases)
 
 ## License
 
@@ -66,7 +66,7 @@ given its own background/text transparency.
 The envelope is `{"type":"infoDisplay","data":"<JSON payload>"}`; `data` is a JSON-encoded string,
 as with other protocol messages. The client validates the payload and updates the HUD on the render thread.
 CoflSkyCore dispatches this message through its regular command event; no protocol mixin is needed.
-Gradle downloads and bundles the published CoflSkyCore dependency; no sibling checkout is required.
+The websocket/protocol code (formerly the CoflSkyCore library) lives in `src/client/java/CoflCore` and ships in the mod jar.
 `/cofl display <json>` remains available for local testing.
 
 With SkyModCommands, `/cofl test display` sends a test panel to slot 1 for 60 seconds;
