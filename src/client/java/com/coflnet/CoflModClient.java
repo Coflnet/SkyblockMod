@@ -304,6 +304,7 @@ public class CoflModClient implements ClientModInitializer {
             // Feeds the dev-mode render-thread stall watchdog; cheap even when off.
             PerfTracer.recordFrame();
             goalProgressTick(client);
+            statsAutoCloseTick(client);
             BazaarCharts.tick(client);
 
             // Process scoreboard updates if dirty flag is set (set by ScoreboardMixin)
@@ -1747,7 +1748,7 @@ public class CoflModClient implements ClientModInitializer {
         var current = descriptionScreen(Minecraft.getInstance().gui.screen());
         if (Minecraft.getInstance().player != null && current != null
                 && current.getMenu() == screen.getMenu() && isDescriptionContext())
-            loadDescriptionsForItems(screen.getTitle().getString(), screen.getMenu().getItems());
+            loadDescriptionsForMenu(screen.getTitle().getString(), screen.getMenu());
     }
 
     // Goal progress: a confirming chat line or a changed main inventory re-uploads the inventory so
@@ -1839,13 +1840,31 @@ public class CoflModClient implements ClientModInitializer {
             com.coflnet.gui.trade.TradePriceCache.requestCurrentTrade(client.player.containerMenu.containerId);
         }
         if (open != null) {
-            loadDescriptionsForItems(open.getTitle().getString(), open.getMenu().getItems(), forceRefresh);
+            loadDescriptionsForItems(open.getTitle().getString(), open.getMenu().getItems(), forceRefresh,
+                    menuHeldSlot(open.getMenu()));
         } else {
             // Same title and slot layout as the player's own inventory screen (InventoryScreen).
             // Description application rejects this result if another menu opens while it loads.
             loadDescriptionsForItems(Component.translatable("container.crafting").getString(),
-                    client.player.inventoryMenu.getItems(), forceRefresh);
+                    client.player.inventoryMenu.getItems(), forceRefresh, menuHeldSlot(client.player.inventoryMenu));
         }
+    }
+
+    private static final com.coflnet.core.StatsAutoClose statsAutoClose = new com.coflnet.core.StatsAutoClose();
+
+    /** The backend asked for /stats; the Stats & Equipment menu it opens is closed again after its upload. */
+    public static void armStatsAutoClose() { statsAutoClose.arm(System.currentTimeMillis()); }
+
+    /** Client thread only. Closes the backend-requested stats menu 500 ms after it opened. */
+    private static void statsAutoCloseTick(Minecraft client) {
+        if (client.player == null) return;
+        long now = System.currentTimeMillis();
+        if (!(client.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+            statsAutoClose.onNoScreen();
+            return;
+        }
+        statsAutoClose.onContainerScreen(screen.getTitle().getString(), now);
+        if (statsAutoClose.shouldClose(now)) client.player.closeContainer();
     }
 
     /** True when the player is in a SkyBlock-like context (menu item in hotbar slot 9). Call on the client thread. */
@@ -1963,24 +1982,49 @@ public class CoflModClient implements ClientModInitializer {
     public static boolean isDescriptionResponseCurrent(long sequence) { return descriptionQueue.isCurrent(sequence); }
 
     /** Capture live inventory data on the client thread before queuing network work. */
-    public static DescriptionRequest captureDescriptionRequest(String title, NonNullList<ItemStack> items) {
+    public static DescriptionRequest captureDescriptionRequest(String title, NonNullList<ItemStack> items, Integer heldSlot) {
         return new DescriptionRequest(title, getItemIdsFromInventory(items), inventoryToNBT(items),
-                Minecraft.getInstance().getUser().getName(), posToUpload);
+                Minecraft.getInstance().getUser().getName(), posToUpload).withHeldSlot(heldSlot);
+    }
+
+    /** Index of the selected hotbar slot in the menu's slot list (menu.getItems() order), or null. */
+    public static Integer menuHeldSlot(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || menu == null) return null;
+        var inventory = player.getInventory();
+        int selected = inventory.getSelectedSlot();
+        return com.coflnet.core.HeldSlot.inMenu(menu.slots.size(), i -> {
+            var slot = menu.slots.get(i);
+            return slot.container == inventory && slot.getContainerSlot() == selected;
+        });
+    }
+
+    /** Held index for a list in Inventory order (hotbar first), as uploaded for the "Inventory" request. */
+    public static Integer inventoryOrderHeldSlot() {
+        var player = Minecraft.getInstance().player;
+        return player == null ? null : com.coflnet.core.HeldSlot.inInventoryOrder(player.getInventory().getSelectedSlot());
     }
 
     /** Upload every destination, but display a response only in the menu that requested it. */
-    public static void loadDescriptionsForItems(String title, NonNullList<ItemStack> items) {
-        loadDescriptionsForItems(title, items, false);
+    public static void loadDescriptionsForMenu(String title, net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        loadDescriptionsForItems(title, menu.getItems(), false, menuHeldSlot(menu));
     }
 
-    private static void loadDescriptionsForItems(String title, NonNullList<ItemStack> items, boolean forceGoalRefresh) {
+    /** Items in Inventory order (hotbar first), as for the backend-requested "Inventory" upload. */
+    public static void loadDescriptionsForInventoryOrder(String title, NonNullList<ItemStack> items) {
+        loadDescriptionsForItems(title, items, false, inventoryOrderHeldSlot());
+    }
+
+    private static void loadDescriptionsForItems(String title, NonNullList<ItemStack> items, boolean forceGoalRefresh,
+                                                 Integer heldSlot) {
         var client = Minecraft.getInstance();
         var player = client.player;
         var screen = client.gui.screen();
         var backing = descriptionScreen(screen);
         var menu = backing == null ? null : backing.getMenu();
         boolean ownsDisplay = backing != null ? backing.getTitle().getString().equals(title) : screen == null;
-        var captured = captureDescriptionRequest(title, items);
+        var captured = captureDescriptionRequest(title, items, heldSlot);
+        statsAutoClose.noteUploaded(title);
         var request = forceGoalRefresh ? captured.withGoalRefresh() : captured;
         descriptionQueue.submit(request, response -> {
             var current = descriptionScreen(client.gui.screen());
@@ -2009,7 +2053,7 @@ public class CoflModClient implements ClientModInitializer {
         String title = hs.getTitle().getString();
         if (!isStorageChest(title))
             return;
-        loadDescriptionsForItems(title, hs.getMenu().getItems());
+        loadDescriptionsForMenu(title, hs.getMenu());
     }
 
     /**

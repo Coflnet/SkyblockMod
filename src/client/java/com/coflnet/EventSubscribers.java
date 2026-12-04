@@ -202,6 +202,7 @@ public class EventSubscribers {
                 return;
             }
 
+            if (com.coflnet.core.StatsAutoClose.isStatsCommand(event.Command)) CoflModClient.armStatsAutoClose();
             String command = event.Command.substring(1);
             Minecraft.getInstance().getConnection().sendCommand(command);
         });
@@ -238,7 +239,7 @@ public class EventSubscribers {
                 }
 
                 CoflModClient.invalidateDescriptionRequest();
-                CoflModClient.loadDescriptionsForItems("Inventory", itemStacks);
+                CoflModClient.loadDescriptionsForInventoryOrder("Inventory", itemStacks);
             } catch (Exception e){
                 System.out.println(e);
             }
