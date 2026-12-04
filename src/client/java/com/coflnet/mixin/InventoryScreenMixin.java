@@ -17,10 +17,10 @@ public abstract class InventoryScreenMixin extends HandledScreenMixin{
     }
 
     @Inject(at = @At("HEAD"), method = "extractRenderState")
-    public void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci){
+    public void render(GuiGraphicsExtractor context, CallbackInfo ci) {
         try {
             if(sideTextWidget != null)
-                sideTextWidget.extractRenderState(context, mouseX, mouseY, deltaTicks);
+                sideTextWidget.extractRenderState(context);
         } catch (Exception e) {
             System.out.println("[InventoryScreenMixin] render HEAD failed: " + e.getMessage());
         }
@@ -28,9 +28,9 @@ public abstract class InventoryScreenMixin extends HandledScreenMixin{
 
 
     @Inject(at = @At("TAIL"), method = "extractRenderState")
-    public void renderMain(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci){
+    public void renderMain(GuiGraphicsExtractor context, CallbackInfo ci) {
         try {
-            super.renderMain(context, mouseX, mouseY, deltaTicks, ci);
+            super.renderMain(context, ci);
         } catch (Exception e) {
             System.out.println("[InventoryScreenMixin] render TAIL failed: " + e.getMessage());
         }

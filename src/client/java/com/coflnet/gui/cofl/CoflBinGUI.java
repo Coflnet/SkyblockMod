@@ -63,7 +63,9 @@ public class CoflBinGUI extends BinGUI {
                 Component.literal("Cancel")
         ){
             @Override
-            protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+                int mouseX = context.mouseX();
+                int mouseY = context.mouseY();
                 RenderUtils.drawRoundedRect(context, getX(), getY(), getWidth(), getHeight(), r, this.isMouseOver(mouseX,mouseY) ? CoflColConfig.CANCEL_HOVER : CoflColConfig.CANCEL);
                 RenderUtils.drawString(context, this.getMessage().getString(), getX() + 6, getY() + 4, CoflColConfig.TEXT_PRIMARY);
             }
@@ -95,7 +97,9 @@ public class CoflBinGUI extends BinGUI {
                 Component.literal("")
         ){
             @Override
-            protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+                int mouseX = context.mouseX();
+                int mouseY = context.mouseY();
                 boolean mouseOver = mouseX >= (double)(screenWidth / 2 - tempWidth / 2 + p + tempWidth / 5 * 2)
                         && mouseY >= (double)(screenHeight / 2 + tempHeight / 2 - p - (225 - 150 - 12 - p*5) - screenHeight / 15)
                         && mouseX < (double)((screenWidth / 2 - tempWidth / 2 + p + tempWidth / 5 * 2) + (tempWidth / 5 * 3 - p*2))
@@ -220,8 +224,10 @@ public class CoflBinGUI extends BinGUI {
 
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
-        super.extractBackground(drawContext, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        super.extractBackground(drawContext);
 
         if(!gcsh.getContainer().isEmpty()){
             boolean itemChanged = syncAuctionItemFromContainer();

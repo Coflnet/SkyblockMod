@@ -8,6 +8,7 @@ import com.coflnet.config.DefaultBinPriceProtectionManager;
 import com.coflnet.config.TextWidgetPositionConfig;
 import com.coflnet.protection.auction.DefaultBinPriceGuard;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import com.coflnet.gui.SlotWidgets;
 import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Unique;
 import com.coflnet.core.InfoDisplayLayout;
@@ -61,10 +62,6 @@ public abstract class HandledScreenMixin extends Screen {
     protected int imageHeight;
     @Shadow
     public abstract AbstractContainerMenu getMenu();
-    @Shadow
-    private Slot getHoveredSlot(double mouseX, double mouseY) {
-        throw new AssertionError();
-    }
     protected MultiLineTextWidget sideTextWidget;
     // Always keep non-null; updates replace the reference with a fresh list. Volatile for visibility across threads.
     protected volatile List<MutableComponent> interactiveTextLines = new java.util.ArrayList<>();
@@ -146,18 +143,47 @@ public abstract class HandledScreenMixin extends Screen {
 
     @Unique
     private boolean coflnet$blocksDefaultBinPrice(net.minecraft.client.input.MouseButtonEvent click) {
-        boolean slotClick = click.button() == InputConstants.MOUSE_BUTTON_LEFT || click.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        return coflnet$blocksSlotClick(coflnet$clickedSlot(click.x(), click.y()), click.button(), click.hasControlDown());
+    }
+
+    /** Shared by mouse clicks and the keyboard slot activation. */
+    @Unique
+    private boolean coflnet$blocksSlotClick(Slot slot, int button, boolean ctrl) {
+        boolean slotClick = button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT;
         if (!slotClick || !DefaultBinPriceProtectionManager.isEnabled()) {
             return false;
         }
-        return DefaultBinPriceGuard.shared().blocksClick(getTitle().getString(), getMenu(),
-                coflnet$clickedSlot(click.x(), click.y()), click.hasControlDown());
+        return DefaultBinPriceGuard.shared().blocksClick(getTitle().getString(), getMenu(), slot, ctrl);
+    }
+
+    @Shadow
+    protected abstract net.minecraft.client.gui.components.inventory.SlotWidget getFocusedSlotWidget();
+
+    /** The slot with keyboard focus; overridable so tests can resolve slots without a laid-out screen. */
+    @Unique
+    protected Slot coflnet$focusedSlot() {
+        var widget = getFocusedSlotWidget();
+        return widget == null ? null : widget.slot();
+    }
+
+    /** Vanilla activates the focused slot on a selection key without going through mouseClicked. */
+    @Inject(at = @At("HEAD"), method = "keyPressed", cancellable = true)
+    public void coflnet$onSlotKeyPressed(net.minecraft.client.input.KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        if (!event.isSelection()) {
+            return;
+        }
+        Slot slot = coflnet$focusedSlot();
+        if (slot == null || !coflnet$blocksSlotClick(slot, SlotWidgets.keyboardClickButton(event), event.hasControlDown())) {
+            return;
+        }
+        cir.setReturnValue(true);
+        CoflModClient.displayModMessage(Component.literal(DefaultBinPriceGuard.shared().blockedMessage()));
     }
 
     /** The slot under the click; overridable so tests can resolve slots without a laid-out screen. */
     @Unique
     protected Slot coflnet$clickedSlot(double mouseX, double mouseY) {
-        return getHoveredSlot(mouseX, mouseY);
+        return SlotWidgets.slotAt(this, mouseX, mouseY);
     }
 
     @Inject(at = @At("TAIL"), method = "init")
@@ -385,7 +411,9 @@ public abstract class HandledScreenMixin extends Screen {
     }
 
     @Inject(at = @At("TAIL"), method = "extractRenderState")
-    public void renderMain(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci){
+    public void renderMain(GuiGraphicsExtractor context, CallbackInfo ci) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
         long perfStart = PerfTracer.begin();
         try {
             if(sideTextWidget == null) {
@@ -395,7 +423,7 @@ public abstract class HandledScreenMixin extends Screen {
             // Snapshot to avoid races if another thread updates the list while rendering
             List<LineInfo> infos = this.lineInfos;
             if(infos == null || infos.isEmpty()) {
-                sideTextWidget.extractRenderState(context, mouseX, mouseY, deltaTicks);
+                sideTextWidget.extractRenderState(context);
                 return;
             }
 
@@ -438,7 +466,7 @@ public abstract class HandledScreenMixin extends Screen {
                 }
             }
             // for an unknown reason the single lines don't render anymore on 1.21.8+ so we render the widget as well
-            sideTextWidget.extractRenderState(context, mouseX, mouseY, deltaTicks);
+            sideTextWidget.extractRenderState(context);
         } catch (Exception e) {
             System.out.println("[HandledScreenMixin] renderMain failed: " + e.getMessage());
         } finally {

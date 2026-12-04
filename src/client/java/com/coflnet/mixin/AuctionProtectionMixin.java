@@ -10,6 +10,10 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import com.coflnet.gui.SlotWidgets;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,43 +28,60 @@ import java.util.Optional;
 @Mixin(AbstractContainerScreen.class)
 public abstract class AuctionProtectionMixin {
 
-    @Shadow
-    private Slot getHoveredSlot(double mouseX, double mouseY) {
-        throw new AssertionError();
-    }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void onAngryCoopMouseClicked(MouseButtonEvent click, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+        Slot clicked = SlotWidgets.slotAt((Screen) (Object) this, click.x(), click.y());
+        if (blocksSlotClick(clicked, click.button())) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    /** Vanilla activates the focused slot on a selection key without going through mouseClicked. */
+    @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
+    private void onAngryCoopKeyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        if (!event.isSelection()) {
+            return;
+        }
+        var focused = getFocusedSlotWidget();
+        if (focused != null && blocksSlotClick(focused.slot(), SlotWidgets.keyboardClickButton(event))) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    @Shadow
+    protected abstract SlotWidget getFocusedSlotWidget();
+
+    /** True (after warning the player) when the click on the slot must be blocked. */
+    private boolean blocksSlotClick(Slot clickedSlot, int button) {
         try {
             if (!AngryCoopProtectionManager.isEnabled()) {
-                return;
+                return false;
             }
 
-            int button = click.button();
             if (button != InputConstants.MOUSE_BUTTON_LEFT && button != InputConstants.MOUSE_BUTTON_RIGHT) {
-                return;
+                return false;
             }
 
             Minecraft client = Minecraft.getInstance();
             if (client.player == null) {
-                return;
+                return false;
             }
 
             AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
             String screenTitle = stripFormatting(screen.getTitle().getString());
             AuctionScreenMode mode = determineScreenMode(screenTitle);
             if (mode == null) {
-                return;
+                return false;
             }
 
-            Slot clickedSlot = getHoveredSlot(click.x(), click.y());
             if (clickedSlot == null || !clickedSlot.hasItem()) {
-                return;
+                return false;
             }
 
             ItemStack clickedStack = clickedSlot.getItem();
             if (clickedStack.isEmpty()) {
-                return;
+                return false;
             }
 
             boolean ctrlPressed = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
@@ -72,24 +93,25 @@ public abstract class AuctionProtectionMixin {
             if (isClaimAll(clickedName)) {
                 if (!ctrlPressed && hasForeignEntry(screen, playerNameLower, client.player.getInventory(), mode)) {
                     client.player.sendSystemMessage(Component.literal(getClaimAllMessage(mode)));
-                    cir.setReturnValue(true);
+                    return true;
                 }
-                return;
+                return false;
             }
 
             Optional<String> foreignActor = getForeignActor(clickedStack, playerNameLower, mode);
             if (foreignActor.isEmpty()) {
-                return;
+                return false;
             }
 
             if (ctrlPressed) {
-                return;
+                return false;
             }
 
             client.player.sendSystemMessage(Component.literal(getBlockedClickMessage(mode, foreignActor.get())));
-            cir.setReturnValue(true);
+            return true;
         } catch (Exception e) {
-            System.out.println("[AuctionProtectionMixin] mouseClicked failed: " + e.getMessage());
+            System.out.println("[AuctionProtectionMixin] click check failed: " + e.getMessage());
+            return false;
         }
     }
 

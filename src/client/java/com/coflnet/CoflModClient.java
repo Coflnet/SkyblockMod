@@ -117,7 +117,7 @@ import net.minecraft.world.entity.player.Inventory;
 import oshi.util.tuples.Pair;
 
 public class CoflModClient implements ClientModInitializer {
-    public static final String targetVersion = "26.3";
+    public static final String targetVersion = "26.4";
     public static final int InventorysizeWithOffHand = 5 * 9 + 1;
     // Private-use marker rendered with a zero-width custom font so text_Tunnels
     // can match it without showing a missing-glyph box in chat.
@@ -622,7 +622,7 @@ public class CoflModClient implements ClientModInitializer {
             }
         });
 
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("coflnet", "countdown_hud"), (drawContext, tickCounter) -> {
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("coflnet", "countdown_hud"), (drawContext) -> {
             long perfStart = PerfTracer.begin();
             try {
                 if (EventSubscribers.showCountdown && EventSubscribers.countdownData != null
@@ -2412,9 +2412,7 @@ public class CoflModClient implements ClientModInitializer {
     private boolean checkVersionCompability() {
         try {
             String v = net.minecraft.SharedConstants.getCurrentVersion().id();
-            boolean b = v.compareTo(targetVersion) == 0;
-
-            return b;
+            return com.coflnet.core.TargetVersion.accepts(v, targetVersion);
         } catch (NoSuchMethodError e){
             return false;
         }

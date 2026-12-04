@@ -7,16 +7,20 @@ import com.coflnet.core.HighlightColor;
 import com.coflnet.gui.HighlightRegistry;
 import com.coflnet.gui.bazaar.BazaarCharts;
 import com.coflnet.gui.RenderUtils;
+import com.coflnet.gui.SlotWidgets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -32,11 +36,12 @@ public abstract class ItemHighlightMixin {
     @Shadow protected int imageWidth;
     @Shadow protected int imageHeight;
 
-    @Shadow @Nullable protected Slot hoveredSlot;
+    @Shadow @Nullable protected abstract SlotWidget getHoveredSlot();
 
-    @Shadow
-    private Slot getHoveredSlot(double mouseX, double mouseY) {
-        throw new AssertionError();
+    @Unique
+    private Slot cofl$hoveredSlot() {
+        SlotWidget widget = getHoveredSlot();
+        return widget == null ? null : widget.slot();
     }
 
     // Per-screen-instance cache for extractSlots (called every frame): a slot's
@@ -52,14 +57,15 @@ public abstract class ItemHighlightMixin {
     private void onKeyPressed(KeyEvent input, CallbackInfoReturnable<Boolean> cir) {
         try {
             if (BazaarCharts.handleKey((AbstractContainerScreen<?>) (Object) this, input,
-                    hoveredSlot == null ? ItemStack.EMPTY : hoveredSlot.getItem())) {
+                    cofl$hoveredSlot() == null ? ItemStack.EMPTY : cofl$hoveredSlot().getItem())) {
                 cir.setReturnValue(true);
                 return;
             }
             // The keyPressed method now receives a KeyInput record object.
             if (CoflModClient.uploadItemKeyBinding.matches(input)) {
-                if (hoveredSlot != null && hoveredSlot.hasItem()) {
-                    CoflModClient.uploadItem(hoveredSlot.getItem());
+                Slot hovered = cofl$hoveredSlot();
+                if (hovered != null && hovered.hasItem()) {
+                    CoflModClient.uploadItem(hovered.getItem());
                 }
             }
         } catch (Exception e) {
@@ -70,7 +76,7 @@ public abstract class ItemHighlightMixin {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void onGraphMouseClicked(MouseButtonEvent input, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         try {
-            Slot slot = getHoveredSlot(input.x(), input.y());
+            Slot slot = SlotWidgets.slotAt((Screen) (Object) this, input.x(), input.y());
             if (BazaarCharts.handleMouse((AbstractContainerScreen<?>) (Object) this, input,
                     slot == null ? ItemStack.EMPTY : slot.getItem())) cir.setReturnValue(true);
         } catch (Exception e) {
@@ -84,7 +90,7 @@ public abstract class ItemHighlightMixin {
     }
 
     @Inject(method = "extractSlots", at = @At("HEAD"))
-    private void yourmodid_onDrawBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, CallbackInfo ci) {
+    private void yourmodid_onDrawBackground(GuiGraphicsExtractor context, CallbackInfo ci) {
         long perfStart = PerfTracer.begin();
         try {
             AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>)(Object)this;
@@ -101,8 +107,10 @@ public abstract class ItemHighlightMixin {
             }
             cofl_lastDescriptionsVersion = currentVersion;
 
-            for (int i = 0; i < slotCount; i++) {
-                Slot slot = slots.get(i);
+            for (SlotWidget widget : SlotWidgets.of(screen)) {
+                Slot slot = widget.slot();
+                int i = slot.index;
+                if (i < 0 || i >= slotCount || !slot.isActive()) continue;
                 ItemStack stack = slot.getItem();
 
                 if (versionChanged || cofl_lastStack[i] != stack) {
@@ -130,9 +138,9 @@ public abstract class ItemHighlightMixin {
 
                 if (cofl_highlightColor[i] != 0) {
                     if (cofl_highlightOutline[i]) {
-                        RenderUtils.drawRectOutline(context, slot.x, slot.y, 16, 16, 2, 0x00000000, cofl_highlightColor[i]);
+                        RenderUtils.drawRectOutline(context, SlotWidgets.itemX(widget), SlotWidgets.itemY(widget), 16, 16, 2, 0x00000000, cofl_highlightColor[i]);
                     } else {
-                        RenderUtils.drawRect(context, slot.x, slot.y, 16, 16, cofl_highlightColor[i]);
+                        RenderUtils.drawRect(context, SlotWidgets.itemX(widget), SlotWidgets.itemY(widget), 16, 16, cofl_highlightColor[i]);
                     }
                 }
             }

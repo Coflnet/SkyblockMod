@@ -56,7 +56,9 @@ public class ChatScreenMixin {
 
     /** Draws the part of the typed text that diverges from the expected command in red. */
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void coflnet$ghostMismatch(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void coflnet$ghostMismatch(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         var expected = ExpectedCommandState.current(System.currentTimeMillis());
         if (expected.isEmpty()) return;
         String typed = input.getValue();

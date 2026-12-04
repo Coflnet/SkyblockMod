@@ -222,11 +222,11 @@ public abstract class BinGUI extends Screen {
      * <br/>
      * <br/>
      * When overriding this method, make sure to include
-     * {@code super.extractBackground(drawContext, mouseX, mouseY, delta);}
+     * {@code super.extractBackground(drawContext);}
      * so your GUI changes size dynamically.
      */
     @Override
-    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context) {
         if (screenWidth != Minecraft.getInstance().gui.screen().width
             || screenHeight != Minecraft.getInstance().gui.screen().height){
             screenWidth = Minecraft.getInstance().gui.screen().width;

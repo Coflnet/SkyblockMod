@@ -60,7 +60,7 @@ public class ScrollableLoreWidget extends AbstractScrollArea {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
         context.enableScissor(getX(), getY(), getRight(), getBottom());
 
         int yOffset = getY() - (int) scrollAmount();
@@ -73,7 +73,7 @@ public class ScrollableLoreWidget extends AbstractScrollArea {
 
         context.disableScissor();
 
-        extractScrollbar(context, mouseX, mouseY);
+        extractScrollbar(context);
     }
 
     @Override

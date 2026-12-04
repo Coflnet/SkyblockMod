@@ -75,7 +75,7 @@ public class InfoDisplayEditScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context) {
         CoflModConfig config = CoflModConfig.get();
         for (int id = 1; id <= InfoDisplayManager.DISPLAY_COUNT; id++) {
             CoflModConfig.InfoDisplaySettings settings = config.displaySettings(id);

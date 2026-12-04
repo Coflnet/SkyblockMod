@@ -70,7 +70,7 @@ public final class BazaarHistoryScreen extends Screen {
                 .bounds(width - 76, height - 27, 60, 20).build());
         retryButton = addRenderableWidget(Button.builder(message("retry"), button -> load())
                 .bounds(width - 142, height - 27, 60, 20).build());
-        retryButton.visible = refreshFailed;
+        retryButton.setVisible(refreshFailed);
         if (!started) { started = true; load(); } else updatePlot();
     }
 
@@ -98,7 +98,7 @@ public final class BazaarHistoryScreen extends Screen {
         updatePlot();
         status = message("loading");
         refreshFailed = false;
-        if (retryButton != null) retryButton.visible = false;
+        if (retryButton != null) retryButton.setVisible(false);
         request(request, range, false);
     }
 
@@ -116,7 +116,7 @@ public final class BazaarHistoryScreen extends Screen {
                 }
                 status = message("error");
                 refreshFailed = BazaarHistoryClient.refreshFailed(target, requestedRange);
-                retryButton.visible = refreshFailed;
+                retryButton.setVisible(refreshFailed);
                 return;
             }
             history = result;
@@ -126,7 +126,9 @@ public final class BazaarHistoryScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         graphics.fill(0, 0, width, height, 0xF0101724);
         graphics.text(font, font.plainSubstrByWidth(target.query(), width - 32), 16, 14, 0xFFFFFFFF, false);
         if (plot == null) {

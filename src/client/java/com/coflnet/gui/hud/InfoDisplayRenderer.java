@@ -4,7 +4,6 @@ import com.coflnet.config.CoflModConfig;
 import com.coflnet.core.InfoDisplayLayout;
 import com.coflnet.gui.RenderUtils;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -73,7 +72,7 @@ public final class InfoDisplayRenderer implements HudElement {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         Screen screen = Minecraft.getInstance().gui.screen();
         if (!isVisible(screen)) {
             return;

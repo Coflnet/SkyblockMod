@@ -67,7 +67,7 @@ public class TfmBinGUI extends BinGUI {
                 0, 0, screenWidth, screenHeight, Component.empty()
         ) {
             @Override
-            protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
                 RenderUtils.drawRectOutline(
                         context,
                         screenWidth / 2 - 80 / 2,
@@ -107,7 +107,7 @@ public class TfmBinGUI extends BinGUI {
                 36, 30, Component.empty()
         ) {
             @Override
-            protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
                 RenderUtils.drawRectOutline(
                         context, getX(), getY(),
                         getWidth(), getHeight(),
@@ -144,8 +144,10 @@ public class TfmBinGUI extends BinGUI {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta){
-        super.extractBackground(drawContext, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        super.extractBackground(drawContext);
 
         if(!gcsh.getContainer().isEmpty()){
             syncAuctionItemFromContainer();

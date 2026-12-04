@@ -156,7 +156,9 @@ public class CoinInputGUI extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
         Player player = Minecraft.getInstance().player;
         if (player == null || player.containerMenu != menu) {
             returnToTrade();

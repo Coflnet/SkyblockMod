@@ -110,6 +110,17 @@ class DefaultBinPriceProtectionTest {
     }
 
     @Test
+    void keyboardActivationOfTheSubmitSlotIsGuardedLikeAClick() throws Exception {
+        BinMenu menu = new BinMenu(CREATE_BIN, 500);
+        assertTrue(menu.key(SUBMIT, InputConstants.KEY_RETURN, false));
+        assertTrue(menu.key(SUBMIT, InputConstants.KEY_SPACE, false));
+        assertTrue(menu.key(SUBMIT, InputConstants.KEY_RETURN, false), "repeated attempts stay blocked");
+        assertFalse(menu.key(SUBMIT, InputConstants.KEY_RETURN, true), "ctrl overrides, as for clicks");
+        assertFalse(menu.key(DECORATION, InputConstants.KEY_RETURN, false));
+        assertFalse(menu.key(SUBMIT, InputConstants.KEY_A, false), "only selection keys activate a slot");
+    }
+
+    @Test
     void listingSurvivesPriceSignAndDurationSubMenu() throws Exception {
         BinMenu menu = new BinMenu(CREATE_BIN, 500);
         assertFalse(menu.click(PRICE_BUTTON, false)); // opens Hypixel's price sign ...
@@ -185,6 +196,7 @@ class DefaultBinPriceProtectionTest {
     private static final class BinMenu {
         final SimpleContainer container = new SimpleContainer(54);
         final HandledScreenMixin screen;
+        Slot focused;
 
         BinMenu(String title, long price) throws Exception {
             container.setItem(DECORATION, named(new ItemStack(Items.GLASS_PANE), " "));
@@ -204,8 +216,16 @@ class DefaultBinPriceProtectionTest {
                     return chestMenu;
                 }
 
+                protected net.minecraft.client.gui.components.inventory.SlotWidget getFocusedSlotWidget() {
+                    return null;
+                }
+
+                protected Slot coflnet$focusedSlot() {
+                    return focused;
+                }
+
                 protected Slot coflnet$clickedSlot(double mouseX, double mouseY) {
-                    return new Slot(container, (int) mouseX, 0, 0); // the x coordinate names the slot
+                    return new Slot(container, (int) mouseX, 0, 0, Slot.Section.CONTAINER); // the x coordinate names the slot
                 }
             };
         }
@@ -220,6 +240,15 @@ class DefaultBinPriceProtectionTest {
             MouseButtonEvent click = new MouseButtonEvent(slot, 0,
                     new MouseButtonInfo(button, ctrl ? InputConstants.MOD_CONTROL : 0));
             screen.onMouseClicked(click, false, cir);
+            return cir.isCancelled();
+        }
+
+        /** Presses {@code key} while {@code slot} has keyboard focus and reports whether the mixin cancelled it. */
+        boolean key(int slot, int key, boolean ctrl) {
+            focused = new Slot(container, slot, 0, 0, Slot.Section.CONTAINER);
+            CallbackInfoReturnable<Boolean> cir = new CallbackInfoReturnable<>("keyPressed", true);
+            screen.coflnet$onSlotKeyPressed(
+                    new net.minecraft.client.input.KeyEvent(key, 0, ctrl ? InputConstants.MOD_CONTROL : 0, false), cir);
             return cir.isCancelled();
         }
 

@@ -13,7 +13,7 @@ Current version: **2.0.2** | [Releases](https://github.com/Coflnet/SkyblockModFa
 
 ## Compatibility
 
-Earlier Minecraft versions were tested with the following mods as of 2026-06-01; this is not a 26.3 compatibility guarantee:
+Earlier Minecraft versions were tested with the following mods as of 2026-06-01; this is not a 26.4 compatibility guarantee:
 
 | Mod | Version | Status |
 | --- | --- | --- |
@@ -46,11 +46,11 @@ Restart Minecraft after installing to load the new build.
 
 Requirements for `main`:
 
-- Minecraft 26.3 (use the `26.2` branch for Minecraft 26.2)
+- Minecraft 26.4 (use the `26.2` branch for Minecraft 26.2)
 - Java 25+
-- Fabric Loader 0.19.5+
-- Fabric API 0.160.6+26.3
-- Optional settings GUI: YACL 3.9.6+26.3-fabric. Its release metadata lists snapshots, but its Minecraft dependency accepts 26.3.
+- Fabric Loader 0.20.1+
+- Fabric API 0.169.0+26.4
+- Optional settings GUI: YACL 3.9.11+26.4-fabric.
 
 ## Usage
 

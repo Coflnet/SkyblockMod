@@ -77,6 +77,7 @@ class CoflBinGUIClickTest {
         previousInstance = Minecraft.getInstance();
         Minecraft minecraft = allocate(Minecraft.class);
         set(Minecraft.class, minecraft, "font", new Font(null));
+        set(Minecraft.class, minecraft, "lastInputType", net.minecraft.client.InputType.MOUSE);
         set(Minecraft.class, minecraft, "soundManager", allocate(SilentSoundManager.class));
         set(Minecraft.class, null, "instance", minecraft);
     }
@@ -93,6 +94,7 @@ class CoflBinGUIClickTest {
         set(Screen.class, gui, "children", new ArrayList<>());
         set(Screen.class, gui, "narratables", new ArrayList<>());
         set(Screen.class, gui, "renderables", new ArrayList<>());
+        set(Screen.class, gui, "updatables", new ArrayList<>());
         gui.layOut(AuctionStatus.INIT);
 
         Field loreField = CoflBinGUI.class.getDeclaredField("loreScrollableTextWidget");
