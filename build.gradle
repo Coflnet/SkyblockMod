@@ -11,7 +11,6 @@ base {
 }
 
 repositories {
-	maven { url 'https://jitpack.io' }
 	maven { url 'https://api.modrinth.com/maven' }
 }
 
@@ -43,9 +42,8 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	implementation include("com.github.Coflnet:CoflSkyCore:851eb48e28")
+	// Libraries used by the CoflCore package (src/client/java/CoflCore, formerly CoflSkyCore)
 	implementation include("org.greenrobot:eventbus-java:3.3.1")
-	implementation include("org.java-websocket:Java-WebSocket:1.5.2")
 	implementation include("com.google.code.gson:gson:2.10.1")
 	implementation include("com.neovisionaries:nv-websocket-client:2.14")
 	implementation "maven.modrinth:yacl:3.9.4+26.2-fabric"
@@ -54,9 +52,38 @@ dependencies {
 	testImplementation "org.junit.jupiter:junit-jupiter-api"
 	testRuntimeOnly "org.junit.jupiter:junit-jupiter-engine"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+	// CoflCore's tests are JUnit 4 and use a local websocket server.
+	testImplementation "junit:junit:4.13.2"
+	testRuntimeOnly "org.junit.vintage:junit-vintage-engine"
+	testImplementation "org.java-websocket:Java-WebSocket:1.5.3"
+}
+
+// CoflCore.VERSION (sent to the backend as the protocol version) is generated from mod_version.
+def modVersionSources = layout.buildDirectory.dir("generated/sources/modVersion")
+def generateModVersion = tasks.register("generateModVersion") {
+	def modVersion = project.version.toString()
+	inputs.property("version", modVersion)
+	outputs.dir(modVersionSources)
+	doLast {
+		def file = modVersionSources.get().file("CoflCore/ModVersion.java").asFile
+		file.parentFile.mkdirs()
+		file.text = """package CoflCore;
+
+/** Generated from mod_version in gradle.properties; do not edit. */
+public final class ModVersion {
+    public static final String VERSION = "${modVersion}";
+
+    private ModVersion() {
+    }
+}
+"""
+	}
 }
 
 sourceSets {
+	client {
+		java.srcDir(generateModVersion)
+	}
 	test {
 		compileClasspath += sourceSets.client.output
 		runtimeClasspath += sourceSets.client.output
@@ -65,6 +92,9 @@ sourceSets {
 
 tasks.named("test", Test) {
 	useJUnitPlatform()
+	// BackgroundLifecycleTest starts a child JVM with this classpath.
+	systemProperty("coflcore.test.classpath", sourceSets.test.runtimeClasspath.asPath)
+	systemProperty("skycofl.modVersion", project.version.toString())
 }
 
 tasks.register("runDescriptionStub", JavaExec) {

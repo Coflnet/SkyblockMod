@@ -87,7 +87,8 @@ public final class TradePriceCache {
         revision++;
 
         NonNullList<ItemStack> items = copyItems(screen.getMenu().getItems());
-        queued.set(new Request(CoflModClient.captureDescriptionRequest(screen.getTitle().getString(), items), items,
+        queued.set(new Request(CoflModClient.captureDescriptionRequest(screen.getTitle().getString(), items,
+                CoflModClient.menuHeldSlot(screen.getMenu())), items,
                 screen.getMenu(), Minecraft.getInstance().player, CoflModClient.reserveDescriptionResponse(),
                 generation.get(), requestSequence));
         completionHold.uploadQueued(requestSequence);
