@@ -24,7 +24,8 @@ import CoflCore.proxy.APIKeyManager;
 
 public class CoflCore {
     public static final String MODID = "CoflSky";
-    public static final String VERSION = "2.0.2";
+    /** Socket protocol version, the same as the mod version (mod_version in gradle.properties). */
+    public static final String VERSION = ModVersion.VERSION;
 
     public static FlipHandler flipHandler = new FlipHandler();
 

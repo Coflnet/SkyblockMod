@@ -6,7 +6,6 @@
 # Supported branches:
 # - main: Latest version (Minecraft 26.3, Java 25)
 # - 26.2: Maintenance branch (Minecraft 26.2, Java 25)
-# - 26.1: Backport branch with feature parity (Minecraft 26.1.2, Java 25)
 
 name: build
 on:
@@ -16,7 +15,6 @@ on:
     branches:
       - 'main'
       - '26.2'
-      - '26.1'
   pull_request:
   release:
     types: [published]
@@ -37,10 +35,6 @@ jobs:
             branch: "26.2"
             minecraft_version: "26.2"
             fabric_version: "0.152.2+26.2"
-          - java: 25
-            branch: "26.1"
-            minecraft_version: "26.1.2"
-            fabric_version: "0.149.1+26.1.2"
     runs-on: ubuntu-latest
     steps:
       - name: checkout repository

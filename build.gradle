@@ -58,7 +58,32 @@ dependencies {
 	testImplementation "org.java-websocket:Java-WebSocket:1.5.3"
 }
 
+// CoflCore.VERSION (sent to the backend as the protocol version) is generated from mod_version.
+def modVersionSources = layout.buildDirectory.dir("generated/sources/modVersion")
+def generateModVersion = tasks.register("generateModVersion") {
+	def modVersion = project.version.toString()
+	inputs.property("version", modVersion)
+	outputs.dir(modVersionSources)
+	doLast {
+		def file = modVersionSources.get().file("CoflCore/ModVersion.java").asFile
+		file.parentFile.mkdirs()
+		file.text = """package CoflCore;
+
+/** Generated from mod_version in gradle.properties; do not edit. */
+public final class ModVersion {
+    public static final String VERSION = "${modVersion}";
+
+    private ModVersion() {
+    }
+}
+"""
+	}
+}
+
 sourceSets {
+	client {
+		java.srcDir(generateModVersion)
+	}
 	test {
 		compileClasspath += sourceSets.client.output
 		runtimeClasspath += sourceSets.client.output
@@ -69,6 +94,7 @@ tasks.named("test", Test) {
 	useJUnitPlatform()
 	// BackgroundLifecycleTest starts a child JVM with this classpath.
 	systemProperty("coflcore.test.classpath", sourceSets.test.runtimeClasspath.asPath)
+	systemProperty("skycofl.modVersion", project.version.toString())
 }
 
 tasks.register("runDescriptionStub", JavaExec) {
