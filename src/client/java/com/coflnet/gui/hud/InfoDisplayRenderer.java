@@ -2,6 +2,7 @@ package com.coflnet.gui.hud;
 
 import com.coflnet.config.CoflModConfig;
 import com.coflnet.core.InfoDisplayLayout;
+import com.coflnet.core.InfoDisplayParts;
 import com.coflnet.gui.RenderUtils;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.client.DeltaTracker;
@@ -61,15 +62,19 @@ public final class InfoDisplayRenderer implements HudElement {
             }
             double lineY = localY - PADDING - (snapshot.title != null ? snapshot.lineHeight + 2 : 0);
             int index = (int) Math.floor(lineY / snapshot.lineHeight);
-            if (index >= 0 && index < snapshot.lines.size()) {
-                Component line = snapshot.lines.get(index);
-                if (localX >= PADDING && localX < PADDING + client.font.width(line)) {
-                    return line.getStyle();
-                }
-            }
-            return null;
+            return styleOfLineAt(snapshot, index, localX - PADDING);
         }
         return null;
+    }
+
+    /** Style of the part under {@code xInLine}, or null above/below the lines or in the gap past the last part. */
+    private static Style styleOfLineAt(InfoDisplayManager.Snapshot snapshot, int index, double xInLine) {
+        if (index < 0 || index >= snapshot.lines.size()) {
+            return null;
+        }
+        int[] widths = snapshot.partWidths.get(index);
+        int part = InfoDisplayParts.partIndexAt(xInLine, widths);
+        return part < 0 ? null : snapshot.lineParts.get(index).get(part).getStyle();
     }
 
     @Override
