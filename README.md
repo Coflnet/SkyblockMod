@@ -3,7 +3,7 @@
 SkyblockModFabric is a Hypixel SkyBlock mod for Minecraft Fabric (1.21.5+).
 It provides in-game access to [sky.coflnet.com](https://sky.coflnet.com) auction house and bazaar data.
 
-For the Forge edition, see [Coflnet/Skyblockmod](https://github.com/Coflnet/Skyblockmod).
+For the Forge edition, see [Coflnet/SkyblockmodForge](https://github.com/Coflnet/SkyblockmodForge) it used to be just SkyBlockmod but after hypixel moved Skyblock to 1.21.+ this is now switched.
 
 Current version: **2.0.2** | [Releases](https://github.com/Coflnet/SkyblockModFabric/releases)
 
