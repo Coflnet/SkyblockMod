@@ -33,34 +33,17 @@ public class LocalConfig {
     public void initCommands() {
         if(this.knownCommands == null)
             this.knownCommands = new HashMap<>();
-        
-        // Sanitize existing commands - remove any with corrupted/oversized descriptions
-        if (!this.knownCommands.isEmpty()) {
-            java.util.Iterator<java.util.Map.Entry<String, String>> iterator = this.knownCommands.entrySet().iterator();
-            while (iterator.hasNext()) {
-                java.util.Map.Entry<String, String> entry = iterator.next();
-                String description = entry.getValue();
-                if (description != null && description.length() > 200) {
-                    System.err.println("Warning: Removing corrupted command '" + entry.getKey() + 
-                        "' with description length " + description.length() + " (max 200)");
-                    iterator.remove();
-                }
-            }
-        }
-        
+
         this.knownCommands.remove("vps");
         this.knownCommands.remove("loadfliphistory");
-        boolean hadCommands = !this.knownCommands.isEmpty();
         this.knownCommands.putIfAbsent("rustaddon", "Addon removed");
         this.knownCommands.putIfAbsent("proxy", "Proxy feature removed from the mod");
         this.knownCommands.putIfAbsent("agreementterms", "Review and accept the current SkyCofl agreement\nUsage: /cofl terms");
         this.knownCommands.putIfAbsent("settings", "Information about mod settings\nUsage: /cofl settings");
         this.knownCommands.putIfAbsent("shareitem", "Share one of your items with another player\nUsage: /cofl shareitem <player>\nThey get it as a DM in the cofl chat");
         this.knownCommands.putIfAbsent("emblem", "Show and equip emblems you unlocked\nUsage: /cofl emblem [set <id>|clear]");
-        if (hadCommands) {
-            return;
-        }
-        this.knownCommands.putAll(new HashMap<String, String>() {{
+        // Always merge, so a saved list also gets commands it is missing
+        new HashMap<String, String>() {{
             put("report", "Reports an issue to the developer\n/cofl report <message>\nWhen executed returns you a case id.\nPlease use that id to post into the bug report channel on discord.\nIsses can be fixed very quickly if\nyou include as much information as possible.");
             put("online", "Shows the number of players online");
             put("delay", "Shows your current delay\nTo allow everyone to get some flips, each\nuser gets delayed when he is found to buy too fast\nThe delay decreases over time\nand is not fully applied to all flips\nYou can reduce this by buying slower\nVery high profit flips are excepted from this");
@@ -135,7 +118,11 @@ public class LocalConfig {
             put("npc", "Shows the best NPC flips");
             put("keybind", "Binds a command/feature to a hotkey");
             put("copper", "Best coins to copper conversion rates");
-        }});
+        }}.forEach(this.knownCommands::putIfAbsent);
+
+        // Cap description length to keep the config file small
+        this.knownCommands.replaceAll((command, description) ->
+                description != null && description.length() > 200 ? description.substring(0, 200) : description);
     }
 
     public void initSettings() {
