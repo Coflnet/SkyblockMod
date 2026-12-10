@@ -194,13 +194,14 @@ public class WSClient extends WebSocketAdapter {
                 // nothing to do on ping, just sent to keep connection alive
                 break;
             case CommandUpdate:
-				CoflCore.config.knownCommands.clear();
                 java.util.HashMap<String, String> receivedCommands = gson.fromJson(
 					body.getData(), 
 					new TypeToken<java.util.HashMap<String, String>>(){}.getType()
 				);
 				// Sanitize and limit command descriptions to prevent config file corruption
 				if (receivedCommands != null) {
+					// Filled separately and swapped in, tab completion may be reading the old map
+					java.util.HashMap<String, String> updatedCommands = new java.util.HashMap<>();
 					for (java.util.Map.Entry<String, String> entry : receivedCommands.entrySet()) {
 						String description = entry.getValue();
 						if (description != null && description.length() > 200) {
@@ -209,8 +210,9 @@ public class WSClient extends WebSocketAdapter {
 							System.err.println("Warning: Truncated description for command '" + entry.getKey() + 
 								"' from " + entry.getValue().length() + " to 200 characters");
 						}
-						CoflCore.config.knownCommands.put(entry.getKey(), description);
+						updatedCommands.put(entry.getKey(), description);
 					}
+					CoflCore.config.knownCommands = updatedCommands;
 				}
 				System.out.println("Updated commands: " + CoflCore.config.knownCommands.size());
                 break;

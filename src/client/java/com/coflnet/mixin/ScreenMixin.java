@@ -30,13 +30,13 @@ public class ScreenMixin {
     private void onClose(CallbackInfo ci){
         try {
             // Resend storage contents that may have changed after the on-open upload, while
-            // posToUpload is still set (it is cleared just below).
+            // the interaction position is still set (it is cleared just below).
             CoflModClient.resendStorageOnClose(this);
         } catch (Exception e) {
             System.out.println("[ScreenMixin] resend on close failed: " + e.getMessage());
         }
         try {
-            CoflModClient.posToUpload = null;
+            CoflModClient.interactionPosition.clear();
         } catch (Exception e) {
             System.out.println("[ScreenMixin] close failed: " + e.getMessage());
         }

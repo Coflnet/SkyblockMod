@@ -33,6 +33,8 @@ import com.coflnet.core.DescriptionEndpointOverride;
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.DetectedVersion;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.client.gui.components.PopupScreen;
@@ -146,7 +148,7 @@ public class CoflModClient implements ClientModInitializer {
     private boolean uploadedScoreboard = false;
     private static net.minecraft.world.inventory.AbstractContainerMenu highlightMenu = null;
     private static boolean popupShown = false;
-    public static Position posToUpload = null;
+    public static final com.coflnet.core.InteractionPosition interactionPosition = new com.coflnet.core.InteractionPosition();
     public static CoflModClient instance;
     public static SignBlockEntity sign = null;
     // Written from the render/client thread and consumed by ClientPlayerEntityMixin
@@ -442,6 +444,11 @@ public class CoflModClient implements ClientModInitializer {
             );
         });
 
+        // Registered before the other AFTER_INIT hooks so they see the position: hands the
+        // clicked block/entity position to the container screen that opens after the click.
+        ScreenEvents.AFTER_INIT.register(perfWrapAfterInit("afterInit.interactionPosition", (client, screen, scaledWidth, scaledHeight) ->
+                interactionPosition.onScreenInit(screen instanceof AbstractContainerScreen<?>, System.currentTimeMillis())));
+
         // Dev mode: inject a "Copy Dump" button into any container screen so the
         // open container's signature can be copied to the clipboard (you cannot
         // type chat commands while a container GUI has focus). Only added when
@@ -701,14 +708,23 @@ public class CoflModClient implements ClientModInitializer {
         }));
 
         UseBlockCallback.EVENT.register((playerEntity, world, hand, blockHitResult) -> {
-            if(world.getBlockEntity(blockHitResult.getBlockPos()) instanceof RandomizableContainerBlockEntity lcbe){
-                System.out.println("Lootable opened, saving position of lootable Block...");
-                BlockPos pos = blockHitResult.getBlockPos();
-                posToUpload = new Position(pos.getX(), pos.getY(), pos.getZ());
+            if (world.isClientSide() && world.getBlockEntity(blockHitResult.getBlockPos()) instanceof RandomizableContainerBlockEntity) {
+                interactionPosition.recordBlock(toPosition(blockHitResult.getBlockPos()), System.currentTimeMillis());
             }
-
             return InteractionResult.PASS;
         });
+
+        // Minions are armor stands, not blocks: remember where the clicked one stands.
+        UseEntityCallback.EVENT.register((playerEntity, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() && entity instanceof ArmorStand) {
+                interactionPosition.recordEntity(toPosition(entity.blockPosition()), System.currentTimeMillis());
+            }
+            return InteractionResult.PASS;
+        });
+    }
+
+    private static Position toPosition(BlockPos pos) {
+        return new Position(pos.getX(), pos.getY(), pos.getZ());
     }
 
     /**
@@ -1984,7 +2000,7 @@ public class CoflModClient implements ClientModInitializer {
     /** Capture live inventory data on the client thread before queuing network work. */
     public static DescriptionRequest captureDescriptionRequest(String title, NonNullList<ItemStack> items, Integer heldSlot) {
         return new DescriptionRequest(title, getItemIdsFromInventory(items), inventoryToNBT(items),
-                Minecraft.getInstance().getUser().getName(), posToUpload).withHeldSlot(heldSlot);
+                Minecraft.getInstance().getUser().getName(), interactionPosition.current()).withHeldSlot(heldSlot);
     }
 
     /** Index of the selected hotbar slot in the menu's slot list (menu.getItems() order), or null. */
@@ -2045,7 +2061,7 @@ public class CoflModClient implements ClientModInitializer {
      * not re-uploaded for storage menus, so the stored view would be stale. When such a container is
      * closed, re-read its final contents and dispatch again. {@link #loadDescriptionsForItems} dedups
      * by inventory and upload context, so this is a no-op when nothing changed since the last upload.
-     * Must run before {@code posToUpload} is cleared so island-chest positions are still included.
+     * Must run before {@code interactionPosition} is cleared so island-chest positions are still included.
      */
     public static void resendStorageOnClose(Object screen) {
         if (!(screen instanceof AbstractContainerScreen<?> hs))

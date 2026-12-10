@@ -24,6 +24,19 @@ public class LocalConfigCommandsTest {
     }
 
     @Test
+    public void keepsEveryCommandWhenTheSavedConfigIsLoadedAgain() {
+        LocalConfig first = LocalConfig.createDefaultConfig();
+        HashMap<String, String> saved = new HashMap<>(first.knownCommands);
+        // longer than the cap, must be shortened instead of dropped
+        saved.put("captcha", new String(new char[300]).replace('\0', 'a'));
+
+        LocalConfig reloaded = new LocalConfig(true, true, null, saved, null);
+
+        assertEquals(first.knownCommands.keySet(), reloaded.knownCommands.keySet());
+        assertEquals(200, reloaded.knownCommands.get("captcha").length());
+    }
+
+    @Test
     public void repopulatesDefaultsWhenOnlyRetiredCommandsWereSaved() {
         HashMap<String, String> saved = new HashMap<>();
         saved.put("vps", "Retired command");
