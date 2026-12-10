@@ -46,7 +46,7 @@ dependencies {
 	implementation include("org.greenrobot:eventbus-java:3.3.1")
 	implementation include("com.google.code.gson:gson:2.10.1")
 	implementation include("com.neovisionaries:nv-websocket-client:2.14")
-	implementation "maven.modrinth:yacl:3.9.11+26.4-fabric"
+	implementation "maven.modrinth:yacl:3.9.12+26.4-fabric"
 
 	testImplementation platform("org.junit:junit-bom:5.11.4")
 	testImplementation "org.junit.jupiter:junit-jupiter-api"

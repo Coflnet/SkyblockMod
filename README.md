@@ -46,11 +46,11 @@ Restart Minecraft after installing to load the new build.
 
 Requirements for `main`:
 
-- Minecraft 26.4 (use the `26.2` branch for Minecraft 26.2)
+- Minecraft 26.4 (use the `26.3` branch for Minecraft 26.3 and the `26.2` branch for Minecraft 26.2)
 - Java 25+
 - Fabric Loader 0.20.1+
-- Fabric API 0.169.0+26.4
-- Optional settings GUI: YACL 3.9.11+26.4-fabric.
+- Fabric API 0.169.3+26.4
+- Optional settings GUI: YACL 3.9.12+26.4-fabric.
 
 ## Usage
 
