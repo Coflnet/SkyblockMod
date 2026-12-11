@@ -73,11 +73,7 @@ public class WSClient extends WebSocketAdapter {
 				// and SNI-enabled socket factory. Without this, the library may use default certificates.
 				factory.setSSLSocketFactory(NetworkUtils.getSSLSocketFactory());
 			}
-			// Disable neovisionaries library's built-in hostname verification 
-			// as it has compatibility issues with Java 8 and some certificate configurations.
-			// SSL/TLS certificate validation is still performed by the SSLContext's TrustManager.
-			// The certificate chain is validated against our embedded root certificates.
-			factory.setVerifyHostname(false);
+			factory.setVerifyHostname(true);
 		} else {
 			System.out.println("[WSClient] Using plain WebSocket connection (no SSL) to: " + host);
 		}
