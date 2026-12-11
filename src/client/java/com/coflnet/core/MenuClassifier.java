@@ -1,6 +1,12 @@
 package com.coflnet.core;
 
+import java.util.function.BooleanSupplier;
+import java.util.function.IntFunction;
+import java.util.regex.Pattern;
+
 public final class MenuClassifier {
+    private static final Pattern GENERATOR_TAG = Pattern.compile("[A-Z0-9_]+_GENERATOR_[0-9]+");
+
     private MenuClassifier() {
     }
 
@@ -34,6 +40,37 @@ public final class MenuClassifier {
             return false;
         }
         return isBazaarOrders(title) || isCreateAuction(title) || isReloadMarkerName(packetItemName);
+    }
+
+    /** Check the layout and controls before reading the generator's custom data. */
+    public static boolean isMinionMenu(int chestSlots, IntFunction<String> slotName, IntFunction<String> slotTag) {
+        if (chestSlots != 54)
+            return false;
+        if (!isNamed(slotName.apply(48), "Collect All") && !isNamed(slotName.apply(53), "Pickup Minion"))
+            return false;
+        String tag = slotTag.apply(4);
+        return tag != null && GENERATOR_TAG.matcher(tag).matches();
+    }
+
+    private static boolean isNamed(String name, String expected) {
+        return name != null && FormattingCodes.strip(name).trim().equals(expected);
+    }
+
+    private static boolean isMinionChest(String title) {
+        return title != null && title.trim().equals("Minion Chest");
+    }
+
+    private static boolean isMinionStorageSlot(int slot) {
+        return (slot >= 21 && slot <= 25) || (slot >= 30 && slot <= 34) || (slot >= 39 && slot <= 43);
+    }
+
+    /** A separate Minion Chest is all storage. In the minion menu, ignore timer and upgrade slots. */
+    public static boolean isMinionStorageChange(String title, int slot, BooleanSupplier isMinionMenu) {
+        return isMinionChest(title) || (isMinionStorageSlot(slot) && isMinionMenu.getAsBoolean());
+    }
+
+    public static boolean shouldUploadOnClose(String title, BooleanSupplier isMinionMenu) {
+        return isStorageChest(title) || isMinionChest(title) || isMinionMenu.getAsBoolean();
     }
 
     public static boolean isStorageChest(String title) {
