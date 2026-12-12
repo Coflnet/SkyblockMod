@@ -19,6 +19,7 @@ import com.coflnet.core.BackgroundQueue;
 import com.coflnet.core.BoundedLruMap;
 import com.coflnet.core.FlipMessages;
 import com.coflnet.core.DescriptionRequest;
+import com.coflnet.core.MenuClassifier;
 import com.coflnet.core.SynchronizedHashMap;
 
 import CoflCore.classes.Position;
@@ -1983,7 +1984,8 @@ public class CoflModClient implements ClientModInitializer {
     /** Capture live inventory data on the client thread before queuing network work. */
     public static DescriptionRequest captureDescriptionRequest(String title, NonNullList<ItemStack> items, Integer heldSlot) {
         return new DescriptionRequest(title, getItemIdsFromInventory(items), inventoryToNBT(items),
-                Minecraft.getInstance().getUser().getName(), posToUpload).withHeldSlot(heldSlot);
+                Minecraft.getInstance().getUser().getName(), posToUpload,
+                MenuClassifier.profileTab(title, CoflModClient::getTabList)).withHeldSlot(heldSlot);
     }
 
     /** Index of the selected hotbar slot in the menu's slot list (menu.getItems() order), or null. */
@@ -2042,7 +2044,8 @@ public class CoflModClient implements ClientModInitializer {
      * The contents of a storage container are uploaded once when it opens, but the player can still
      * move items in or out afterwards (e.g. putting a weapon into a backpack). Those slot changes are
      * not re-uploaded for storage menus, so the stored view would be stale. When such a container is
-     * closed, re-read its final contents and dispatch again. {@link #loadDescriptionsForItems} dedups
+     * closed, re-read its final contents and dispatch again. Minions also need this if closed before
+     * the debounced storage refresh runs. {@link #loadDescriptionsForItems} dedups
      * by inventory and upload context, so this is a no-op when nothing changed since the last upload.
      * Must run before {@code posToUpload} is cleared so island-chest positions are still included.
      */
@@ -2050,9 +2053,23 @@ public class CoflModClient implements ClientModInitializer {
         if (!(screen instanceof AbstractContainerScreen<?> hs))
             return;
         String title = hs.getTitle().getString();
-        if (!isStorageChest(title))
+        if (!MenuClassifier.shouldUploadOnClose(title, () -> isMinionMenu(hs)))
             return;
         loadDescriptionsForMenu(title, hs.getMenu());
+    }
+
+    public static boolean isMinionMenu(AbstractContainerScreen<?> screen) {
+        var slots = screen.getMenu().slots;
+        int chestSlots = slots.size() - com.coflnet.core.ChestChangeDebouncer.PLAYER_INVENTORY_SLOTS;
+        return MenuClassifier.isMinionMenu(chestSlots, index -> {
+            var stack = slots.get(index).getItem();
+            return stack.isEmpty() ? null : stack.getHoverName().getString();
+        }, index -> {
+            var custom = slots.get(index).getItem().get(DataComponents.CUSTOM_DATA);
+            if (custom == null) return null;
+            var root = custom.copyTag();
+            return root.getCompound("ExtraAttributes").orElse(root).getString("id").orElse(null);
+        });
     }
 
     /**
