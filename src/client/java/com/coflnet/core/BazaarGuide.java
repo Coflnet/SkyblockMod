@@ -117,11 +117,13 @@ public final class BazaarGuide {
      */
     public synchronized int nextSlot(String title, List<String> slotNames, Order[] slotOrders, int containerSlots,
                                      boolean goalGuidesMenu, long now) {
-        if (goalGuidesMenu || title == null) return -1;
-        return switch (stage(now)) {
+        if (title == null) return -1;
+        Stage current = stage(now);
+        if (goalGuidesMenu && current != Stage.PLACE) return -1;
+        return switch (current) {
             case NONE -> find(slotNames, 0, containerSlots, orderStep(title, null));
             case CLAIM, CANCEL -> cancelStep(title, slotNames, slotOrders, containerSlots);
-            case PLACE -> placeStep(title, slotNames, containerSlots);
+            case PLACE -> placeStep(title, slotNames, containerSlots, goalGuidesMenu);
         };
     }
 
@@ -161,9 +163,16 @@ public final class BazaarGuide {
                 && order.amount() == orderAmount && order.itemName().equals(itemName);
     }
 
-    private int placeStep(String title, List<String> slotNames, int containerSlots) {
-        int create = find(slotNames, 0, containerSlots, side == Side.BUY ? "Create Buy Order" : "Create Sell Offer");
-        if (create >= 0) return isProductPage(title, itemName) ? create : -1;
+    private int placeStep(String title, List<String> slotNames, int containerSlots, boolean goalGuidesMenu) {
+        int buy = find(slotNames, 0, containerSlots, "Create Buy Order");
+        int sell = find(slotNames, 0, containerSlots, "Create Sell Offer");
+        boolean productPage = buy >= 0 || sell >= 0;
+        if (productPage && !isProductPage(title, itemName)) {
+            reset();
+            return -1;
+        }
+        if (goalGuidesMenu) return -1;
+        if (productPage) return side == Side.BUY ? buy : sell;
         if (AMOUNT_MENU.equals(title)) return side == Side.BUY ? find(slotNames, 0, containerSlots, "Custom Amount") : -1;
         String step = orderStep(title, side);
         if (step != null) return find(slotNames, 0, containerSlots, step);
@@ -194,12 +203,12 @@ public final class BazaarGuide {
         return expectedSide == null || expectedSide == menuSide ? button : null;
     }
 
-    /** Product page titles read {@code <category> ➜ <item>} and cut long item names short. */
+    /** Shortened product titles cannot confirm the exact item being relisted. */
     static boolean isProductPage(String title, String itemName) {
         int arrow = title.indexOf("➜ ");
         if (arrow < 0 || itemName == null) return false;
         String shown = title.substring(arrow + 2).trim();
-        return !shown.isEmpty() && !shown.startsWith("\"") && itemName.startsWith(shown);
+        return !shown.startsWith("\"") && itemName.equals(shown);
     }
 
     private static int find(List<String> slotNames, int from, int to, String name) {

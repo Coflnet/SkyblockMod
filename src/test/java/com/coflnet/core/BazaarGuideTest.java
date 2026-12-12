@@ -54,9 +54,8 @@ class BazaarGuideTest {
         assertEquals(49, guide.nextSlot("Your Bazaar Orders", menu(10, "BUY Ectoplasm", 49, "Go Back"), null, CONTAINER, false, 3));
         assertEquals(45, guide.nextSlot("Bazaar ➜ Farming", menu(11, "Wheat", 45, "Search"), null, CONTAINER, false, 3));
         assertEquals(11, guide.nextSlot("Bazaar ➜ \"vermin\"", menu(11, "Vermin Vaporizer Chip", 45, "Search"), null, CONTAINER, false, 3));
-        assertEquals(15, guide.nextSlot("Garden Chips ➜ Vermin Vaporizer", menu(15, "Create Buy Order", 16, "Create Sell Offer"), null, CONTAINER, false, 3),
-                "product page titles are cut short");
-        assertEquals(-1, guide.nextSlot("Mining ➜ Vermin", menu(15, "Create Buy Order"), null, CONTAINER, true, 3));
+        assertEquals(15, guide.nextSlot("Garden Chips ➜ Vermin Vaporizer Chip", menu(15, "Create Buy Order", 16, "Create Sell Offer"), null, CONTAINER, false, 3));
+        assertEquals(-1, guide.nextSlot("Garden Chips ➜ Vermin Vaporizer Chip", menu(15, "Create Buy Order"), null, CONTAINER, true, 3));
         assertEquals(16, guide.nextSlot("How many do you want?", menu(16, "Custom Amount"), null, CONTAINER, false, 4));
         assertEquals("12", guide.expectedSignValue("to order", 5), "the refunded rest (1,200 coins / 100.0) is placed again");
         assertNull(guide.expectedSignValue("Enter query", 5));
@@ -64,6 +63,28 @@ class BazaarGuideTest {
         assertEquals(-1, guide.nextSlot("At what price are you selling?", menu(12, "Best Offer -0.1"), null, CONTAINER, false, 6));
         guide.chat("[Bazaar] Buy Order Setup! 13x Vermin Vaporizer Chip for 13,013 coins.", 7);
         assertEquals(Stage.NONE, guide.stage(7));
+    }
+
+    @Test void switchingProductsDropsThePreviousRelistAmount() {
+        BazaarGuide guide = new BazaarGuide();
+        Order order = new Order(Side.BUY, "Ectoplasm", 1000, 20, 0, false);
+        guide.orderClicked(order, slow(order), false, 0);
+        guide.chat("[Bazaar] Cancelled! Refunded 2,000 coins from cancelling Buy Order!", 1);
+
+        guide.nextSlot("Farming ➜ Wheat", menu(15, "Create Buy Order"), null, CONTAINER, false, 2);
+        guide.nextSlot("How many do you want?", menu(16, "Custom Amount"), null, CONTAINER, false, 3);
+
+        assertNull(guide.expectedSignValue("to order", 4));
+    }
+
+    @Test void aProductNamePrefixDoesNotConfirmTheRelistProduct() {
+        BazaarGuide guide = new BazaarGuide();
+        Order order = new Order(Side.BUY, "Sugar Cane", 1000, 20, 0, false);
+        guide.orderClicked(order, slow(order), false, 0);
+        guide.chat("[Bazaar] Cancelled! Refunded 2,000 coins from cancelling Buy Order!", 1);
+
+        assertEquals(-1, guide.nextSlot("Farming ➜ Sugar", menu(15, "Create Buy Order"), null, CONTAINER, false, 2));
+        assertNull(guide.expectedSignValue("to order", 3));
     }
 
     @Test void sellOfferRelistUsesTheRefundedItemsInTheInventory() {
