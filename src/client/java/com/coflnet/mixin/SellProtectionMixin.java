@@ -7,6 +7,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.item.ItemStack;
+import com.coflnet.gui.SlotWidgets;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,35 +22,51 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(AbstractContainerScreen.class)
 public abstract class SellProtectionMixin {
 
-    @Shadow
-    private Slot getHoveredSlot(double mouseX, double mouseY) {
-        throw new AssertionError();
-    }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void onSellProtectionMouseClicked(MouseButtonEvent click, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+        Slot clicked = SlotWidgets.slotAt((Screen) (Object) this, click.x(), click.y());
+        if (blocksSlotClick(clicked, click.button())) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    /** Vanilla activates the focused slot on a selection key without going through mouseClicked. */
+    @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
+    private void onSellProtectionKeyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        if (!event.isSelection()) {
+            return;
+        }
+        var focused = getFocusedSlotWidget();
+        if (focused != null && blocksSlotClick(focused.slot(), SlotWidgets.keyboardClickButton(event))) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    @Shadow
+    protected abstract SlotWidget getFocusedSlotWidget();
+
+    /** True (after warning the player) when the click on the slot must be blocked. */
+    private boolean blocksSlotClick(Slot clickedSlot, int button) {
         try {
             // Check if sell protection is enabled
             if (!SellProtectionManager.isEnabled()) {
-                return;
+                return false;
             }
 
             // Only check left and right clicks
-            int button = click.button();
             if (button != InputConstants.MOUSE_BUTTON_LEFT && button != InputConstants.MOUSE_BUTTON_RIGHT) {
-                return;
+                return false;
             }
 
             // Check if we're in a chest with "➜" in the title
             String screenTitle = ((AbstractContainerScreen<?>) (Object) this).getTitle().getString();
             if (!screenTitle.contains("➜")) {
-                return;
+                return false;
             }
 
-            // Get the slot being clicked
-            Slot clickedSlot = getHoveredSlot(click.x(), click.y());
             if (clickedSlot == null || !clickedSlot.hasItem()) {
-                return;
+                return false;
             }
 
             ItemStack clickedItem = clickedSlot.getItem();
@@ -93,13 +113,14 @@ public abstract class SellProtectionMixin {
                 }
 
                 // Cancel the click
-                cir.setReturnValue(true);
-                return;
+                return true;
             }
             // No special handling needed for ctrl+click - just let it proceed normally
 
+            return false;
         } catch (Exception e) {
-            System.out.println("[SellProtectionMixin] mouseClicked failed: " + e.getMessage());
+            System.out.println("[SellProtectionMixin] click check failed: " + e.getMessage());
+            return false;
         }
     }
 

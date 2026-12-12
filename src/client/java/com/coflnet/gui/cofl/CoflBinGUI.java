@@ -42,6 +42,11 @@ public class CoflBinGUI extends BinGUI {
     }
 
     @Override
+    protected void showFlipMessage(Component message) {
+        titleTextWidget.setMessage(message);
+    }
+
+    @Override
     protected void clearAndInitWidgets(int screenWidth, int screenHeight) {
         this.clearWidgets();
         itemWidget = new ItemWidget(
@@ -58,7 +63,9 @@ public class CoflBinGUI extends BinGUI {
                 Component.literal("Cancel")
         ){
             @Override
-            protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+                int mouseX = context.mouseX();
+                int mouseY = context.mouseY();
                 RenderUtils.drawRoundedRect(context, getX(), getY(), getWidth(), getHeight(), r, this.isMouseOver(mouseX,mouseY) ? CoflColConfig.CANCEL_HOVER : CoflColConfig.CANCEL);
                 RenderUtils.drawString(context, this.getMessage().getString(), getX() + 6, getY() + 4, CoflColConfig.TEXT_PRIMARY);
             }
@@ -90,7 +97,9 @@ public class CoflBinGUI extends BinGUI {
                 Component.literal("")
         ){
             @Override
-            protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+                int mouseX = context.mouseX();
+                int mouseY = context.mouseY();
                 boolean mouseOver = mouseX >= (double)(screenWidth / 2 - tempWidth / 2 + p + tempWidth / 5 * 2)
                         && mouseY >= (double)(screenHeight / 2 + tempHeight / 2 - p - (225 - 150 - 12 - p*5) - screenHeight / 15)
                         && mouseX < (double)((screenWidth / 2 - tempWidth / 2 + p + tempWidth / 5 * 2) + (tempWidth / 5 * 3 - p*2))
@@ -140,7 +149,7 @@ public class CoflBinGUI extends BinGUI {
                 screenWidth / 2 - width / 2 + p + 3,
                 screenHeight / 2 - height / 2 + p + 2,
                 width - p*2 - 4, 10,
-                Component.literal(flipData == null ? "" : flipData.getMessageAsString().replace("sellers ah", "")),
+                flipMessage(),
                 Minecraft.getInstance().font
         );
 
@@ -153,6 +162,7 @@ public class CoflBinGUI extends BinGUI {
                 lore == null ? Component.literal("") : lore,
                 CoflColConfig.TEXT_PRIMARY
         );
+        loreScrollableTextWidget.setClickThrough(rightClickableWidget);
 
         if(auctionStatus.compareTo(AuctionStatus.AUCTION_CONFIRMING) == 0) setRightButtonConfig(auctionStatus);
         else if (BinActions.secondaryCancelsOwnAuction(auctionStatus)) setRightButtonConfig(auctionStatus); // keep labels after a resize
@@ -214,8 +224,10 @@ public class CoflBinGUI extends BinGUI {
 
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
-        super.extractBackground(drawContext, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        super.extractBackground(drawContext);
 
         if(!gcsh.getContainer().isEmpty()){
             boolean itemChanged = syncAuctionItemFromContainer();

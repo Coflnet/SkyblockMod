@@ -24,7 +24,9 @@ public class ItemWidget extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
         RenderUtils.drawItemStack(context, item, getX(), getY(), 1);
 
         if(isMouseOver(mouseX, mouseY)){

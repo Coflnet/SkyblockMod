@@ -159,6 +159,16 @@ public class CoflSettingsScreen {
                 .name(Component.literal("SkyCofl"));
 
         categoryBuilder.option(Option.<Boolean>createBuilder()
+                .name(Component.translatable("option.coflmod.readableBazaarCharts"))
+                .description(OptionDescription.of(Component.translatable("option.coflmod.readableBazaarCharts.description")))
+                .binding(true, () -> cfg.readableBazaarCharts, value -> {
+                    cfg.readableBazaarCharts = value;
+                    cfg.save();
+                })
+                .controller(TickBoxControllerBuilder::create)
+                .build());
+
+        categoryBuilder.option(Option.<Boolean>createBuilder()
                 .name(Component.literal("Developer Mode"))
                 .description(OptionDescription.of(Component.literal(
                         "Adds a \"Copy Dump\" button to container screens for diagnostics.")))
@@ -226,6 +236,16 @@ public class CoflSettingsScreen {
                 .binding(cfg.angryCoopProtectionEnabled,
                         com.coflnet.config.AngryCoopProtectionManager::isEnabled,
                         com.coflnet.config.AngryCoopProtectionManager::setEnabled)
+                .controller(TickBoxControllerBuilder::create)
+                .build());
+
+        categoryBuilder.option(Option.<Boolean>createBuilder()
+                .name(Component.literal("Default BIN Price Protection"))
+                .description(OptionDescription.of(Component.literal(
+                        "Requires holding Ctrl to create a BIN auction at the price Hypixel pre-filled (10-5000 coins).")))
+                .binding(cfg.defaultBinPriceProtectionEnabled,
+                        com.coflnet.config.DefaultBinPriceProtectionManager::isEnabled,
+                        com.coflnet.config.DefaultBinPriceProtectionManager::setEnabled)
                 .controller(TickBoxControllerBuilder::create)
                 .build());
 

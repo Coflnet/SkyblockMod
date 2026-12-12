@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.coflnet.CoflModClient;
 import CoflCore.CoflSkyCommand;
 import com.coflnet.core.ExpectedCommandState;
+import com.coflnet.core.FlipMessages;
 import com.coflnet.core.GhostText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -55,7 +56,9 @@ public class ChatScreenMixin {
 
     /** Draws the part of the typed text that diverges from the expected command in red. */
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void coflnet$ghostMismatch(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void coflnet$ghostMismatch(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         var expected = ExpectedCommandState.current(System.currentTimeMillis());
         if (expected.isEmpty()) return;
         String typed = input.getValue();
@@ -70,10 +73,14 @@ public class ChatScreenMixin {
     @Inject(method = "handleChatInput", at = @At("HEAD"))
     private void coflnet$clearExpectedCommand(String message, boolean addToHistory, CallbackInfo ci) {
         ExpectedCommandState.consume(message, System.currentTimeMillis());
+        FlipMessages.commandSent(message);
     }
 
     @Inject(method = "handleChatInput", at = @At("HEAD"), cancellable = true)
     private void onSendMessage(String message, boolean addToHistory, CallbackInfo ci) {
+        // This hook runs before vanilla's empty-input check; an empty /cofl chat toggles chat.
+        if (message.isBlank()) return;
+
         // Commands are never redirected here.
         if (message.startsWith("/")) return;
 

@@ -21,12 +21,18 @@ public class CoflModConfig {
     // Text widget position settings
     public int textWidgetOffsetX = -5;
     public int textWidgetOffsetY = 5;
+
+    // Render the native Bazaar graph samples as a readable chart. Shift keeps the original tooltip.
+    public boolean readableBazaarCharts = true;
     
     // Sell protection settings
     public boolean sellProtectionEnabled = true;
     public long sellProtectionThreshold = 1000000; // Default: 1 million coins
 
     public boolean angryCoopProtectionEnabled = true;
+
+    // Creating a BIN auction at the price Hypixel pre-filled (10-5000 coins) needs Ctrl held.
+    public boolean defaultBinPriceProtectionEnabled = true;
 
     // Developer mode: when on, container screens show a "Copy Dump" button that
     // copies the open container's title/size/slots to the clipboard. Off by default.

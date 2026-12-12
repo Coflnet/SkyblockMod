@@ -29,6 +29,11 @@ public class TfmBinGUI extends BinGUI {
     }
 
     @Override
+    protected void showFlipMessage(Component message) {
+        loreMultilineTextWidget.setMessage(message);
+    }
+
+    @Override
     protected void clearAndInitWidgets(int screenWidth, int screenHeight) {
         clearWidgets();
         itemWidget = new ItemWidget(
@@ -48,7 +53,7 @@ public class TfmBinGUI extends BinGUI {
         loreMultilineTextWidget = new MultiLineTextWidget(
                 screenWidth / 2 - width / 2 + 12,
                 screenHeight / 2 - height / 2 + 8 + 8 + 6,
-                Component.literal(flipData == null ? "" : flipData.getMessageAsString().replace("sellers ah", "")),
+                flipMessage(),
                 Minecraft.getInstance().font
         ){
             @Override
@@ -62,7 +67,7 @@ public class TfmBinGUI extends BinGUI {
                 0, 0, screenWidth, screenHeight, Component.empty()
         ) {
             @Override
-            protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
                 RenderUtils.drawRectOutline(
                         context,
                         screenWidth / 2 - 80 / 2,
@@ -102,7 +107,7 @@ public class TfmBinGUI extends BinGUI {
                 36, 30, Component.empty()
         ) {
             @Override
-            protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
                 RenderUtils.drawRectOutline(
                         context, getX(), getY(),
                         getWidth(), getHeight(),
@@ -139,8 +144,10 @@ public class TfmBinGUI extends BinGUI {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta){
-        super.extractBackground(drawContext, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        super.extractBackground(drawContext);
 
         if(!gcsh.getContainer().isEmpty()){
             syncAuctionItemFromContainer();

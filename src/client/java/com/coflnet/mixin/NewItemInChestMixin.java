@@ -109,17 +109,9 @@ public class NewItemInChestMixin {
             boolean changed = skycofl$chestSlotChanged;
             skycofl$chestSlotChanged = false;
             if (changed) BazaarAssist.invalidate();
-            // Cheap gates first; title/name work only for real changes of chest slots.
             if (changed && Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> hs
-                    && hs.getMenu().containerId == packet.getContainerId()) {
-                int total = hs.getMenu().slots.size();
-                String title = hs.getTitle().getString();
-                if (ChestChangeDebouncer.needsReload(slot, total, true, MenuClassifier.isTradeTitle(total - 36, title))) {
-                    Component name = MenuClassifier.isCreateAuction(title) ? null : packet.getItem().getCustomName();
-                    if (MenuClassifier.shouldReloadOnChestChange(title, name == null ? null : name.getString()))
-                        CoflModClient.instance.onChestContentChanged(hs);
-                }
-            }
+                    && hs.getMenu().containerId == packet.getContainerId() && skycofl$shouldReload(hs, packet))
+                CoflModClient.instance.onChestContentChanged(hs);
         } catch (Exception e) {
             // If it fails, it might be a custom packet or a different type.
             // You can log the exception or handle it as needed.
@@ -127,6 +119,19 @@ public class NewItemInChestMixin {
         } finally {
             PerfTracer.end("newItemInChestMixin.onPacketReceive", perfStart);
         }
+    }
+
+    @Unique
+    private static boolean skycofl$shouldReload(AbstractContainerScreen<?> screen, ClientboundContainerSetSlotPacket packet) {
+        int slot = packet.getSlot();
+        int total = screen.getMenu().slots.size();
+        String title = screen.getTitle().getString();
+        boolean trade = MenuClassifier.isTradeTitle(total - ChestChangeDebouncer.PLAYER_INVENTORY_SLOTS, title);
+        if (!ChestChangeDebouncer.needsReload(slot, total, true, trade))
+            return false;
+        Component name = MenuClassifier.isCreateAuction(title) ? null : packet.getItem().getCustomName();
+        return MenuClassifier.shouldReloadOnChestChange(title, name == null ? null : name.getString())
+                || MenuClassifier.isMinionStorageChange(title, slot, () -> CoflModClient.isMinionMenu(screen));
     }
 
     /** Price the initial offer as soon as Minecraft has applied its complete contents. */

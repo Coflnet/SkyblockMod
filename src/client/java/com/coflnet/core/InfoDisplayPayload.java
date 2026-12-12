@@ -24,14 +24,46 @@ public final class InfoDisplayPayload {
         this.clear = clear;
     }
 
-    /** One line of display content; either a plain string or a TextElement-like object. */
-    public static final class InfoDisplayLine {
+    /** One clickable segment of a line, with its own hover and click action. */
+    public static final class InfoDisplayPart {
         public final String text;
         public final String hover;
         public final String onClick;
 
+        public InfoDisplayPart(String text, String hover, String onClick) {
+            this.text = text == null ? "" : text;
+            this.hover = hover;
+            this.onClick = onClick;
+        }
+    }
+
+    /**
+     * One line of display content; either a plain string or a TextElement-like object.
+     * A line always holds at least one part: a plain line is a single part carrying the
+     * line's own text, hover and onClick. When the payload sent {@code parts}, {@link #text}
+     * is the joined part text and the renderer uses only {@link #parts}.
+     */
+    public static final class InfoDisplayLine {
+        public final String text;
+        public final String hover;
+        public final String onClick;
+        public final List<InfoDisplayPart> parts;
+
         public InfoDisplayLine(String text, String hover, String onClick) {
             this.text = text == null ? "" : text;
+            this.hover = hover;
+            this.onClick = onClick;
+            this.parts = List.of(new InfoDisplayPart(this.text, hover, onClick));
+        }
+
+        /** A line made of several independently clickable parts; line-level hover/onClick are kept but ignored for rendering. */
+        public InfoDisplayLine(List<InfoDisplayPart> parts, String hover, String onClick) {
+            this.parts = List.copyOf(parts);
+            StringBuilder joined = new StringBuilder();
+            for (InfoDisplayPart part : this.parts) {
+                joined.append(part.text);
+            }
+            this.text = joined.toString();
             this.hover = hover;
             this.onClick = onClick;
         }

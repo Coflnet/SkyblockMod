@@ -10,10 +10,10 @@ public final class ScoreboardParser {
         String left = "";
         String right = "null";
         for (String score : scores) {
-            if (score.startsWith("Purse: ") || score.startsWith("Piggy: ")) {
+            if (score.startsWith("Purse: ") || score.startsWith("Piggy: ") || score.startsWith("Motes: ")) {
                 left = score;
             }
-            if (score.startsWith(" ⏣ ") || score.startsWith("  ")) {
+            if (score.startsWith(" ⏣ ") || score.startsWith("  ") || score.startsWith(" \u0444 ")) {
                 right = score;
             }
         }

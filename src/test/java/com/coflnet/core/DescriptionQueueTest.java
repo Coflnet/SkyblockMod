@@ -213,6 +213,27 @@ class DescriptionQueueTest {
         assertFalse(request.sameSnapshot(new DescriptionRequest("Chest", new String[]{"item"}, "nbt", "user", new Position(1, 2, 3), "other-server", "url")));
     }
 
+    @Test
+    void profileTabIsOptionalAndChangesTheSnapshot() {
+        String title = "Your Bazaar Orders";
+        var unknown = new DescriptionRequest(title, new String[]{"item"}, "nbt", "user", null);
+        var apple = new DescriptionRequest(title, new String[]{"item"}, "nbt", "user", null, "Profile: Apple");
+        var pear = new DescriptionRequest(title, new String[]{"item"}, "nbt", "user", null, "Profile: Pear");
+
+        assertFalse(unknown.buildBody().has("profileTab"));
+        assertFalse(apple.sameSnapshot(unknown));
+        assertFalse(apple.sameSnapshot(pear));
+        assertEquals(apple.destination(), pear.destination());
+
+        var selected = apple.withHeldSlot(81);
+        var refresh = selected.withGoalRefresh();
+        assertTrue(selected.sameSnapshot(refresh));
+        var body = refresh.buildBody();
+        assertEquals("Profile: Apple", body.get("profileTab").getAsString());
+        assertEquals(81, body.get("heldSlot").getAsInt());
+        assertTrue(body.get("forceGoalRefresh").getAsBoolean());
+    }
+
     private static final class Backend implements AutoCloseable {
         final HttpServer server;
         final CountDownLatch firstReceived = new CountDownLatch(1);

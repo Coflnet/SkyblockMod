@@ -242,7 +242,9 @@ public class LoreEditorScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mx = g.mouseX();
+        int my = g.mouseY();
         g.fill(0, 0, width, height, 0xF0181C24);
         text(g, "Lore fields & layout", 8, 8, 0xFFFFCC55);
         text(g, "Add fields", 8, 32, 0xFFFFFFFF);

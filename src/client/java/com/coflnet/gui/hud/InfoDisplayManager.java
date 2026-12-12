@@ -48,17 +48,24 @@ public final class InfoDisplayManager {
         public final int id;
         public final Component title;
         public final List<Component> lines;
+        /** Per line, the styled part components in drawing order (a plain line has exactly one). */
+        public final List<List<Component>> lineParts;
+        /** Per line, the pixel width of each part, parallel to {@link #lineParts}. */
+        public final List<int[]> partWidths;
         public final int titleWidth;
         public final int maxWidth;
         public final int contentHeight;
         public final int lineHeight;
         public final long expiresAt;
 
-        private Snapshot(int id, Component title, List<Component> lines, int titleWidth, int maxWidth,
+        private Snapshot(int id, Component title, List<Component> lines, List<List<Component>> lineParts,
+                          List<int[]> partWidths, int titleWidth, int maxWidth,
                           int contentHeight, int lineHeight, long expiresAt) {
             this.id = id;
             this.title = title;
             this.lines = lines;
+            this.lineParts = lineParts;
+            this.partWidths = partWidths;
             this.titleWidth = titleWidth;
             this.maxWidth = maxWidth;
             this.contentHeight = contentHeight;
@@ -169,21 +176,23 @@ public final class InfoDisplayManager {
         int titleWidth = (title != null && font != null) ? font.width(title) : 0;
 
         List<Component> lines = new ArrayList<>(payload.lines.size());
+        List<List<Component>> lineParts = new ArrayList<>(payload.lines.size());
+        List<int[]> partWidths = new ArrayList<>(payload.lines.size());
         int maxWidth = titleWidth;
         for (InfoDisplayPayload.InfoDisplayLine line : payload.lines) {
-            Component comp = toComponent(line);
-            lines.add(comp);
-            int width = font != null ? font.width(comp) : 0;
-            if (width > maxWidth) {
-                maxWidth = width;
-            }
+            List<Component> parts = toPartComponents(line);
+            int[] widths = measure(font, parts);
+            lines.add(joinParts(parts));
+            lineParts.add(parts);
+            partWidths.add(widths);
+            maxWidth = Math.max(maxWidth, sum(widths));
         }
 
         int lineHeight = font != null ? font.lineHeight : 9;
         int contentHeight = (title != null ? lineHeight + 2 : 0) + lines.size() * lineHeight;
         long expiresAt = InfoDisplayExpiry.computeExpiresAt(System.currentTimeMillis(), payload.ttlSeconds);
 
-        return new Snapshot(payload.id, title, List.copyOf(lines), titleWidth, maxWidth, contentHeight, lineHeight, expiresAt);
+        return new Snapshot(payload.id, title, List.copyOf(lines), List.copyOf(lineParts), List.copyOf(partWidths), titleWidth, maxWidth, contentHeight, lineHeight, expiresAt);
     }
 
     private static Font font() {
@@ -194,8 +203,42 @@ public final class InfoDisplayManager {
         return client != null ? client.font : null;
     }
 
+    private static List<Component> toPartComponents(InfoDisplayPayload.InfoDisplayLine line) {
+        List<Component> parts = new ArrayList<>(line.parts.size());
+        for (InfoDisplayPayload.InfoDisplayPart part : line.parts) {
+            parts.add(toComponent(part));
+        }
+        return parts;
+    }
+
+    /** One part is used as is; several become siblings of an unstyled root, so colour codes reset between parts like chat components. */
+    private static Component joinParts(List<Component> parts) {
+        if (parts.size() == 1) {
+            return parts.get(0);
+        }
+        MutableComponent root = Component.empty();
+        parts.forEach(root::append);
+        return root;
+    }
+
+    private static int[] measure(Font font, List<Component> parts) {
+        int[] widths = new int[parts.size()];
+        for (int i = 0; i < widths.length && font != null; i++) {
+            widths[i] = font.width(parts.get(i));
+        }
+        return widths;
+    }
+
+    private static int sum(int[] values) {
+        int total = 0;
+        for (int value : values) {
+            total += value;
+        }
+        return total;
+    }
+
     /** Mirrors {@code com.coflnet.Utils.ChatComponent}'s onClick/hover style handling for display lines. */
-    private static Component toComponent(InfoDisplayPayload.InfoDisplayLine line) {
+    private static Component toComponent(InfoDisplayPayload.InfoDisplayPart line) {
         MutableComponent comp = Component.literal(line.text);
 
         String onClick = line.onClick;

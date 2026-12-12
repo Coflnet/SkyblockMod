@@ -2,21 +2,18 @@ package com.coflnet.mixin;
 
 import CoflCore.handlers.DescriptionHandler;
 import com.google.gson.Gson;
-import net.minecraft.client.gui.font.TextFieldHelper;
-import net.minecraft.client.input.CharacterEvent;
+import com.coflnet.CoflModClient;
+import com.coflnet.gui.SignPriceSelection;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.lang.reflect.Field;
-import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/** Runs the sign mixin's init callbacks with vanilla's real input helper, without a GL client. */
+/** Runs the sign price selection with vanilla's real edit box, without a GL client. */
 class SignPriceSuggestionTest {
     private DescriptionHandler.DescModification[] previousInfoDisplay;
 
@@ -94,9 +91,9 @@ class SignPriceSuggestionTest {
     void cursorMovementAllowsEditingAndResizeDoesNotReselect() throws Exception {
         Editor editor = new Editor("1,234", "Enter price");
         editor.init();
-        editor.input.setCursorToEnd();
+        editor.input.moveCursorToEnd(false);
         editor.init();
-        assertFalse(editor.input.isSelecting());
+        assertEquals("", editor.input.getHighlighted());
         editor.type('5');
         assertEquals("1,2345", editor.messages[0]);
     }
@@ -117,41 +114,22 @@ class SignPriceSuggestionTest {
 
     private static final class Editor {
         final String[] messages;
-        final TextFieldHelper input;
-        final SignEditScreenMixin mixin = new SignEditScreenMixin();
+        final EditBox input;
+        final SignPriceSelection selection = new SignPriceSelection();
 
-        Editor(String price, String prompt) throws Exception {
+        Editor(String price, String prompt) {
             messages = new String[] {price, "", "", prompt};
-            input = new TextFieldHelper(() -> messages[0], value -> messages[0] = value,
-                    () -> "", value -> {}, value -> true);
-            input.setCursorToEnd();
-            bindShadow("messages", messages);
-            bindShadow("signField", input);
+            input = new EditBox(null, 0, 0, 100, 20, Component.empty());
+            input.setValue(price);
         }
 
-        private void bindShadow(String name, Object value) throws Exception {
-            // The base mixin has no input shadows or init callback. It still runs vanilla typing,
-            // so comparison fails on the resulting price, not on a missing newly introduced API.
-            for (Field field : SignEditScreenMixin.class.getDeclaredFields()) {
-                if (field.getName().equals(name)) {
-                    field.setAccessible(true);
-                    field.set(mixin, value);
-                }
-            }
-        }
-
-        void init() throws Exception {
-            for (var method : SignEditScreenMixin.class.getDeclaredMethods()) {
-                Inject injection = method.getAnnotation(Inject.class);
-                if (injection != null && Arrays.asList(injection.method()).contains("init")) {
-                    method.setAccessible(true);
-                    method.invoke(mixin, new CallbackInfo("init", false));
-                }
-            }
+        void init() {
+            selection.selectOnce(messages, CoflModClient.findPriceSuggestion(), input);
         }
 
         void type(char digit) {
-            input.charTyped(new CharacterEvent(digit));
+            input.insertText(String.valueOf(digit));
+            messages[0] = input.getValue();
         }
     }
 }

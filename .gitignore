@@ -4,6 +4,8 @@
 build/
 out/
 classes/
+# ...but not source packages named "classes" (e.g. CoflCore.classes)
+!/src/**/classes/
 
 # eclipse
 

@@ -28,7 +28,6 @@ import net.minecraft.network.chat.Component;
 import java.net.URI;
 
 public class EventSubscribers {
-    public static volatile FlipData flipData = null;
     public static volatile Countdown countdownData = null;
     public static volatile long countdownExpiryTime = 0L; // Target time when countdown expires (in milliseconds)
     public static volatile boolean showCountdown = false;
@@ -107,16 +106,7 @@ public class EventSubscribers {
     public void onPlaySoundReceive(OnPlaySoundReceive event){
         if(event.Sound == null || event.Sound.getSoundName() == null) return;
 
-        String soundName = "";
-        switch (event.Sound.getSoundName()){
-            case "note.bass" -> soundName = "BLOCK_NOTE_BLOCK_BASS";
-            case "note.pling" -> soundName = "BLOCK_NOTE_BLOCK_PLING";
-            case "note.hat" -> soundName = "BLOCK_NOTE_BLOCK_HAT";
-            case "random.orb" -> soundName = "ENTITY_EXPERIENCE_ORB_PICKUP";
-            default -> soundName = "";
-        }
-
-        String finalSoundName = soundName;
+        String finalSoundName = event.Sound.getSoundName();
         Minecraft.getInstance().execute(() -> {
             Player player = Minecraft.getInstance().player;
             if (player != null) {
@@ -197,7 +187,7 @@ public class EventSubscribers {
     @Subscribe
     public void onOpenAuctionGUI(OnOpenAuctionGUI event){
         Minecraft.getInstance().execute(() -> {
-            flipData = event.flip;
+            com.coflnet.core.FlipMessages.opened(event.flip, System.currentTimeMillis());
             if (Minecraft.getInstance().getConnection() != null) {
                 Minecraft.getInstance().getConnection().sendChat(event.openAuctionCommand);
             }
@@ -212,6 +202,7 @@ public class EventSubscribers {
                 return;
             }
 
+            if (com.coflnet.core.StatsAutoClose.isStatsCommand(event.Command)) CoflModClient.armStatsAutoClose();
             String command = event.Command.substring(1);
             Minecraft.getInstance().getConnection().sendCommand(command);
         });
@@ -248,7 +239,7 @@ public class EventSubscribers {
                 }
 
                 CoflModClient.invalidateDescriptionRequest();
-                CoflModClient.loadDescriptionsForItems("Inventory", itemStacks);
+                CoflModClient.loadDescriptionsForInventoryOrder("Inventory", itemStacks);
             } catch (Exception e){
                 System.out.println(e);
             }

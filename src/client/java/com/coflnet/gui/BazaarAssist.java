@@ -106,6 +106,10 @@ public final class BazaarAssist {
         return GUIDE_OUTLINE;
     }
 
+    public static boolean hasVisibleGuidance(AbstractContainerMenu menu) {
+        return unsuppressedScan(menu) != null;
+    }
+
     /** @return the translucent mark of an own outbid order, or 0 */
     public static int markColor(AbstractContainerMenu menu, int slotIndex) {
         Scan current = unsuppressedScan(menu);

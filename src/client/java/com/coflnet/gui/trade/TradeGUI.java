@@ -253,7 +253,9 @@ public class TradeGUI extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
         Minecraft client = Minecraft.getInstance();
         if (client.getConnection() == null || client.player == null || client.player.containerMenu != menu) {
             onClose();

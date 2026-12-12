@@ -18,7 +18,9 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import com.coflnet.core.BackgroundQueue;
 import com.coflnet.core.BoundedLruMap;
+import com.coflnet.core.FlipMessages;
 import com.coflnet.core.DescriptionRequest;
+import com.coflnet.core.MenuClassifier;
 import com.coflnet.core.SynchronizedHashMap;
 
 import CoflCore.classes.Position;
@@ -27,10 +29,13 @@ import CoflCore.commands.models.HotkeyRegister;
 import CoflCore.configuration.Config;
 import CoflCore.configuration.GUIType;
 import com.coflnet.gui.BinGUI;
+import com.coflnet.gui.bazaar.BazaarCharts;
 import com.coflnet.core.DescriptionEndpointOverride;
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.DetectedVersion;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.client.gui.components.PopupScreen;
@@ -64,7 +69,6 @@ import CoflCore.CoflSkyCommand;
 import CoflCore.commands.Command;
 import CoflCore.commands.CommandType;
 import CoflCore.commands.RawCommand;
-import CoflCore.commands.models.FlipData;
 import CoflCore.commands.models.ModListData;
 import CoflCore.handlers.DescriptionHandler;
 import CoflCore.handlers.EventRegistry;
@@ -81,6 +85,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -115,7 +120,7 @@ import net.minecraft.world.entity.player.Inventory;
 import oshi.util.tuples.Pair;
 
 public class CoflModClient implements ClientModInitializer {
-    public static final String targetVersion = "26.3";
+    public static final String targetVersion = "26.4";
     public static final int InventorysizeWithOffHand = 5 * 9 + 1;
     // Private-use marker rendered with a zero-width custom font so text_Tunnels
     // can match it without showing a missing-glyph box in chat.
@@ -144,7 +149,7 @@ public class CoflModClient implements ClientModInitializer {
     private boolean uploadedScoreboard = false;
     private static net.minecraft.world.inventory.AbstractContainerMenu highlightMenu = null;
     private static boolean popupShown = false;
-    public static Position posToUpload = null;
+    public static final com.coflnet.core.InteractionPosition interactionPosition = new com.coflnet.core.InteractionPosition();
     public static CoflModClient instance;
     public static SignBlockEntity sign = null;
     // Written from the render/client thread and consumed by ClientPlayerEntityMixin
@@ -296,10 +301,14 @@ public class CoflModClient implements ClientModInitializer {
             InputConstants.KEY_O,
             SKYCOFL_CATEGORY));
 
+        BazaarCharts.initialize(SKYCOFL_CATEGORY);
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             // Feeds the dev-mode render-thread stall watchdog; cheap even when off.
             PerfTracer.recordFrame();
             goalProgressTick(client);
+            statsAutoCloseTick(client);
+            BazaarCharts.tick(client);
 
             // Process scoreboard updates if dirty flag is set (set by ScoreboardMixin)
             if (scoreboardDirty && client.player != null) {
@@ -366,29 +375,7 @@ public class CoflModClient implements ClientModInitializer {
             }
         });
 
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            com.coflnet.config.TradeGuiManager.clearAccountTier();
-            ServerContext detectedServerContext = detectServerContext(null);
-            applyServerContext(detectedServerContext);
-            lastScoreboardProcessMs = 0L;
-            if (detectedServerContext.isSupported()) {
-                System.out.println("Connected to " + detectedServerContext.name().toLowerCase(Locale.ROOT));
-
-                // Ensure the SkyCofl tunnel is present in text_Tunnels' config before
-                // text_Tunnels loads its server-specific config.
-                if (detectedServerContext == ServerContext.SKYBLOCK) {
-                    ensureTextTunnelsConfig();
-                }
-
-                // Delay startup slightly so the join flow can finish before background
-                // initialization begins.
-                scheduleAutoStartAfterJoin();
-            }
-            // reset cached data for different island
-            resetDescriptions();
-            uploadedScoreboard = false;
-            EventSubscribers.positions = null;
-        });
+        ClientPlayConnectionEvents.JOIN.register(this::onWorldJoin);
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             com.coflnet.config.TradeGuiManager.clearAccountTier();
@@ -458,6 +445,11 @@ public class CoflModClient implements ClientModInitializer {
             );
         });
 
+        // Registered before the other AFTER_INIT hooks so they see the position: hands the
+        // clicked block/entity position to the container screen that opens after the click.
+        ScreenEvents.AFTER_INIT.register(perfWrapAfterInit("afterInit.interactionPosition", (client, screen, scaledWidth, scaledHeight) ->
+                interactionPosition.onScreenInit(screen instanceof AbstractContainerScreen<?>, System.currentTimeMillis())));
+
         // Dev mode: inject a "Copy Dump" button into any container screen so the
         // open container's signature can be copied to the clipboard (you cannot
         // type chat commands while a container GUI has focus). Only added when
@@ -515,6 +507,10 @@ public class CoflModClient implements ClientModInitializer {
         }));
 
         ScreenEvents.AFTER_INIT.register(perfWrapAfterInit("afterInit.binPurchaseOverlay", (client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof AbstractContainerScreen<?> acs) {
+                boolean auctionScreen = screen instanceof ContainerScreen cs && cs.getTitle() != null && isBINAuction(cs);
+                FlipMessages.containerOpened(acs.getMenu(), auctionScreen);
+            }
             if (screen instanceof ContainerScreen gcs && CoflCore.config.purchaseOverlay != null && gcs.getTitle() != null ) {
                 // System.out.println(gcs.getTitle().getString());
                 if (!(client.gui.screen() instanceof BinGUI) && isBINAuction(gcs)) {
@@ -634,7 +630,7 @@ public class CoflModClient implements ClientModInitializer {
             }
         });
 
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("coflnet", "countdown_hud"), (drawContext, tickCounter) -> {
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("coflnet", "countdown_hud"), (drawContext) -> {
             long perfStart = PerfTracer.begin();
             try {
                 if (EventSubscribers.showCountdown && EventSubscribers.countdownData != null
@@ -674,19 +670,11 @@ public class CoflModClient implements ClientModInitializer {
             captureTradePartner(messageText);
             // Skip backend processing for our own display messages to avoid a feedback loop.
             if (!messageText.startsWith(TEXT_TUNNELS_MESSAGE_PREFIX)) {
-                EventRegistry.onChatMessage(messageText);
-                // iterate over all components of the message
-                String previousHover = null;
-                for (Component component : message.getSiblings()) {
-                    if(component.getStyle().getHoverEvent() != null
-                            && component.getStyle().getHoverEvent() instanceof HoverEvent.ShowText hest) {
-                        String text = hest.value().getString();
-                        if (text.equals(previousHover))
-                            continue; // skip if the text is the same as the previous one, different colored text often has the same hover text
-                        previousHover = text;
-                        EventRegistry.onChatMessage(hest.value().getString());
-                    }
-                }
+                List<String> lines = chatLinesForBackend(message, messageText);
+                Runnable forward = () -> lines.forEach(EventRegistry::onChatMessage);
+                // The backend stores a trade from the last trade-window upload before this line.
+                if (!com.coflnet.gui.trade.TradePriceCache.holdUntilUploaded(messageText, forward))
+                    forward.run();
                 if(EventRegistry.shouldBlockChatMessage(messageText))
                     return false;
             }
@@ -722,14 +710,51 @@ public class CoflModClient implements ClientModInitializer {
         }));
 
         UseBlockCallback.EVENT.register((playerEntity, world, hand, blockHitResult) -> {
-            if(world.getBlockEntity(blockHitResult.getBlockPos()) instanceof RandomizableContainerBlockEntity lcbe){
-                System.out.println("Lootable opened, saving position of lootable Block...");
-                BlockPos pos = blockHitResult.getBlockPos();
-                posToUpload = new Position(pos.getX(), pos.getY(), pos.getZ());
+            if (world.isClientSide() && world.getBlockEntity(blockHitResult.getBlockPos()) instanceof RandomizableContainerBlockEntity) {
+                interactionPosition.recordBlock(toPosition(blockHitResult.getBlockPos()), System.currentTimeMillis());
             }
-
             return InteractionResult.PASS;
         });
+
+        // Minions are armor stands, not blocks: remember where the clicked one stands.
+        UseEntityCallback.EVENT.register((playerEntity, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() && entity instanceof ArmorStand) {
+                interactionPosition.recordEntity(toPosition(entity.blockPosition()), System.currentTimeMillis());
+            }
+            return InteractionResult.PASS;
+        });
+    }
+
+    private static Position toPosition(BlockPos pos) {
+        return new Position(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    /**
+     * Fabric {@code ClientPlayConnectionEvents.JOIN} hook. Island switches and lobby hops
+     * fire it again without a new backend session, so the account tier set by the last
+     * loggedIn command is kept; only a closed backend session clears it.
+     */
+    void onWorldJoin(ClientPacketListener handler, PacketSender sender, Minecraft client) {
+        ServerContext detectedServerContext = detectServerContext(null);
+        applyServerContext(detectedServerContext);
+        lastScoreboardProcessMs = 0L;
+        if (detectedServerContext.isSupported()) {
+            System.out.println("Connected to " + detectedServerContext.name().toLowerCase(Locale.ROOT));
+
+            // Ensure the SkyCofl tunnel is present in text_Tunnels' config before
+            // text_Tunnels loads its server-specific config.
+            if (detectedServerContext == ServerContext.SKYBLOCK) {
+                ensureTextTunnelsConfig();
+            }
+
+            // Delay startup slightly so the join flow can finish before background
+            // initialization begins.
+            scheduleAutoStartAfterJoin();
+        }
+        // reset cached data for different island
+        resetDescriptions();
+        uploadedScoreboard = false;
+        EventSubscribers.positions = null;
     }
 
     /**
@@ -816,17 +841,7 @@ public class CoflModClient implements ClientModInitializer {
     }
 
     private static String getStringFromDouble(double seconds, int currentPrecision) {
-        String render;
-
-        if (seconds > 100) {
-            render = String.valueOf((int) seconds);
-        } else {
-            render = String.format(Locale.US, "%.3f", seconds).substring(0, currentPrecision);
-            if(render.charAt(render.length() - 1) == '.')
-                render = render.substring(0, currentPrecision -1);
-        }
-
-        return render + "s";
+        return com.coflnet.core.CountdownFormatter.format(seconds, currentPrecision);
     }
 
     // ===== Hypixel trade window (confirmed via dev Copy Dump) =====
@@ -900,6 +915,23 @@ public class CoflModClient implements ClientModInitializer {
                 .map(tip -> tip == null ? null : tip.value).toArray(String[]::new);
         return com.coflnet.core.TradeValuation.parseWorthFromTips(values,
                 com.coflnet.core.TradeValuation.WorthBasis.valueOf(basis.name()));
+    }
+
+    /** The chat line followed by its distinct hover texts, as the backend receives them. */
+    private static List<String> chatLinesForBackend(Component message, String messageText) {
+        List<String> lines = new ArrayList<>();
+        lines.add(messageText);
+        String previousHover = null;
+        for (Component component : message.getSiblings()) {
+            if (component.getStyle().getHoverEvent() instanceof HoverEvent.ShowText hest) {
+                String text = hest.value().getString();
+                if (text.equals(previousHover))
+                    continue; // skip if the text is the same as the previous one, different colored text often has the same hover text
+                previousHover = text;
+                lines.add(text);
+            }
+        }
+        return lines;
     }
 
     /**
@@ -1390,6 +1422,7 @@ public class CoflModClient implements ClientModInitializer {
                     // Core stop/start clear socket listeners, so they cannot raise SocketClose.
                     if (args[0].equalsIgnoreCase("stop") || args[0].equalsIgnoreCase("start"))
                         onBackendDisconnected();
+                    com.coflnet.core.PurchaseOverlayNotice.forCommand(args).ifPresent(CoflModClient::sendChatMessage);
                     // Pass to CoflSkyCommand for other commands
                     String usernameSnapshot = username;
                     backgroundQueue.submit(() -> CoflSkyCommand.processCommand(args, usernameSnapshot));
@@ -1551,13 +1584,9 @@ public class CoflModClient implements ClientModInitializer {
         });
     }
 
-    public static FlipData popFlipData() {
-        FlipData fd = EventSubscribers.flipData;
-        EventSubscribers.flipData = null;
-        return fd;
-    }
-
-    public static SoundEvent findByName(String name) {
+    /** Resolves a sound name sent by the backend; unknown names play the bell. */
+    public static SoundEvent findByName(String backendName) {
+        String name = com.coflnet.core.BackendSounds.soundEventField(backendName);
         SoundEvent result = SoundEvents.NOTE_BLOCK_BELL.value();
 
         for (Field f : SoundEvents.class.getDeclaredFields()) {
@@ -1704,7 +1733,17 @@ public class CoflModClient implements ClientModInitializer {
             return;
         }
         if (!shouldTriggerDescriptionLoad(screen)) return;
-        refreshOpenDescriptions(screen);
+        // Hypixel sends slot contents after the open packet: an all-empty chest part is deferred to
+        // the debouncer (one upload after the quiet period, empty or filled) instead of uploaded now.
+        var slots = screen.getMenu().slots;
+        boolean[] slotEmpty = new boolean[slots.size()];
+        for (int i = 0; i < slotEmpty.length; i++) slotEmpty[i] = slots.get(i).getItem().isEmpty();
+        boolean playerInv = screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen;
+        boolean trade = com.coflnet.core.MenuClassifier.isTradeTitle(slots.size() - 36, title);
+        if (com.coflnet.core.ChestOpenPolicy.shouldUploadOnOpen(slotEmpty, playerInv, trade))
+            refreshOpenDescriptions(screen);
+        else
+            onChestContentChanged(screen);
     }
 
     /** Full content packets can populate any container after its screen has already opened. */
@@ -1727,7 +1766,7 @@ public class CoflModClient implements ClientModInitializer {
         var current = descriptionScreen(Minecraft.getInstance().gui.screen());
         if (Minecraft.getInstance().player != null && current != null
                 && current.getMenu() == screen.getMenu() && isDescriptionContext())
-            loadDescriptionsForItems(screen.getTitle().getString(), screen.getMenu().getItems());
+            loadDescriptionsForMenu(screen.getTitle().getString(), screen.getMenu());
     }
 
     // Goal progress: a confirming chat line or a changed main inventory re-uploads the inventory so
@@ -1741,6 +1780,8 @@ public class CoflModClient implements ClientModInitializer {
     }
 
     public static void onBackendDisconnected() {
+        // The tier belongs to the backend session; the next loggedIn sets it again.
+        com.coflnet.config.TradeGuiManager.clearAccountTier();
         runOnClientThread(() -> {
             goalTrigger.reset();
             com.coflnet.core.ExpectedCommandState.clear();
@@ -1817,13 +1858,31 @@ public class CoflModClient implements ClientModInitializer {
             com.coflnet.gui.trade.TradePriceCache.requestCurrentTrade(client.player.containerMenu.containerId);
         }
         if (open != null) {
-            loadDescriptionsForItems(open.getTitle().getString(), open.getMenu().getItems(), forceRefresh);
+            loadDescriptionsForItems(open.getTitle().getString(), open.getMenu().getItems(), forceRefresh,
+                    menuHeldSlot(open.getMenu()));
         } else {
             // Same title and slot layout as the player's own inventory screen (InventoryScreen).
             // Description application rejects this result if another menu opens while it loads.
             loadDescriptionsForItems(Component.translatable("container.crafting").getString(),
-                    client.player.inventoryMenu.getItems(), forceRefresh);
+                    client.player.inventoryMenu.getItems(), forceRefresh, menuHeldSlot(client.player.inventoryMenu));
         }
+    }
+
+    private static final com.coflnet.core.StatsAutoClose statsAutoClose = new com.coflnet.core.StatsAutoClose();
+
+    /** The backend asked for /stats; the Stats & Equipment menu it opens is closed again after its upload. */
+    public static void armStatsAutoClose() { statsAutoClose.arm(System.currentTimeMillis()); }
+
+    /** Client thread only. Closes the backend-requested stats menu 500 ms after it opened. */
+    private static void statsAutoCloseTick(Minecraft client) {
+        if (client.player == null) return;
+        long now = System.currentTimeMillis();
+        if (!(client.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+            statsAutoClose.onNoScreen();
+            return;
+        }
+        statsAutoClose.onContainerScreen(screen.getTitle().getString(), now);
+        if (statsAutoClose.shouldClose(now)) client.player.closeContainer();
     }
 
     /** True when the player is in a SkyBlock-like context (menu item in hotbar slot 9). Call on the client thread. */
@@ -1930,7 +1989,7 @@ public class CoflModClient implements ClientModInitializer {
 
     /** A confirmed lore upload invalidates cached descriptions for the next inventory refresh. */
     public static void invalidateLoreDescriptions() {
-        DescriptionHandler.emptyTooltipData();
+        com.coflnet.core.DescriptionState.reset();
         knownIds.clear();
         descriptionQueue.reserveResponse();
         descriptionsVersion.incrementAndGet();
@@ -1941,24 +2000,50 @@ public class CoflModClient implements ClientModInitializer {
     public static boolean isDescriptionResponseCurrent(long sequence) { return descriptionQueue.isCurrent(sequence); }
 
     /** Capture live inventory data on the client thread before queuing network work. */
-    public static DescriptionRequest captureDescriptionRequest(String title, NonNullList<ItemStack> items) {
+    public static DescriptionRequest captureDescriptionRequest(String title, NonNullList<ItemStack> items, Integer heldSlot) {
         return new DescriptionRequest(title, getItemIdsFromInventory(items), inventoryToNBT(items),
-                Minecraft.getInstance().getUser().getName(), posToUpload);
+                Minecraft.getInstance().getUser().getName(), interactionPosition.current(),
+                MenuClassifier.profileTab(title, CoflModClient::getTabList)).withHeldSlot(heldSlot);
+    }
+
+    /** Index of the selected hotbar slot in the menu's slot list (menu.getItems() order), or null. */
+    public static Integer menuHeldSlot(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || menu == null) return null;
+        var inventory = player.getInventory();
+        int selected = inventory.getSelectedSlot();
+        return com.coflnet.core.HeldSlot.inMenu(menu.slots.size(), i -> {
+            var slot = menu.slots.get(i);
+            return slot.container == inventory && slot.getContainerSlot() == selected;
+        });
+    }
+
+    /** Held index for a list in Inventory order (hotbar first), as uploaded for the "Inventory" request. */
+    public static Integer inventoryOrderHeldSlot() {
+        var player = Minecraft.getInstance().player;
+        return player == null ? null : com.coflnet.core.HeldSlot.inInventoryOrder(player.getInventory().getSelectedSlot());
     }
 
     /** Upload every destination, but display a response only in the menu that requested it. */
-    public static void loadDescriptionsForItems(String title, NonNullList<ItemStack> items) {
-        loadDescriptionsForItems(title, items, false);
+    public static void loadDescriptionsForMenu(String title, net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        loadDescriptionsForItems(title, menu.getItems(), false, menuHeldSlot(menu));
     }
 
-    private static void loadDescriptionsForItems(String title, NonNullList<ItemStack> items, boolean forceGoalRefresh) {
+    /** Items in Inventory order (hotbar first), as for the backend-requested "Inventory" upload. */
+    public static void loadDescriptionsForInventoryOrder(String title, NonNullList<ItemStack> items) {
+        loadDescriptionsForItems(title, items, false, inventoryOrderHeldSlot());
+    }
+
+    private static void loadDescriptionsForItems(String title, NonNullList<ItemStack> items, boolean forceGoalRefresh,
+                                                 Integer heldSlot) {
         var client = Minecraft.getInstance();
         var player = client.player;
         var screen = client.gui.screen();
         var backing = descriptionScreen(screen);
         var menu = backing == null ? null : backing.getMenu();
         boolean ownsDisplay = backing != null ? backing.getTitle().getString().equals(title) : screen == null;
-        var captured = captureDescriptionRequest(title, items);
+        var captured = captureDescriptionRequest(title, items, heldSlot);
+        statsAutoClose.noteUploaded(title);
         var request = forceGoalRefresh ? captured.withGoalRefresh() : captured;
         descriptionQueue.submit(request, response -> {
             var current = descriptionScreen(client.gui.screen());
@@ -1977,17 +2062,32 @@ public class CoflModClient implements ClientModInitializer {
      * The contents of a storage container are uploaded once when it opens, but the player can still
      * move items in or out afterwards (e.g. putting a weapon into a backpack). Those slot changes are
      * not re-uploaded for storage menus, so the stored view would be stale. When such a container is
-     * closed, re-read its final contents and dispatch again. {@link #loadDescriptionsForItems} dedups
+     * closed, re-read its final contents and dispatch again. Minions also need this if closed before
+     * the debounced storage refresh runs. {@link #loadDescriptionsForItems} dedups
      * by inventory and upload context, so this is a no-op when nothing changed since the last upload.
-     * Must run before {@code posToUpload} is cleared so island-chest positions are still included.
+     * Must run before {@code interactionPosition} is cleared so island-chest positions are still included.
      */
     public static void resendStorageOnClose(Object screen) {
         if (!(screen instanceof AbstractContainerScreen<?> hs))
             return;
         String title = hs.getTitle().getString();
-        if (!isStorageChest(title))
+        if (!MenuClassifier.shouldUploadOnClose(title, () -> isMinionMenu(hs)))
             return;
-        loadDescriptionsForItems(title, hs.getMenu().getItems());
+        loadDescriptionsForMenu(title, hs.getMenu());
+    }
+
+    public static boolean isMinionMenu(AbstractContainerScreen<?> screen) {
+        var slots = screen.getMenu().slots;
+        int chestSlots = slots.size() - com.coflnet.core.ChestChangeDebouncer.PLAYER_INVENTORY_SLOTS;
+        return MenuClassifier.isMinionMenu(chestSlots, index -> {
+            var stack = slots.get(index).getItem();
+            return stack.isEmpty() ? null : stack.getHoverName().getString();
+        }, index -> {
+            var custom = slots.get(index).getItem().get(DataComponents.CUSTOM_DATA);
+            if (custom == null) return null;
+            var root = custom.copyTag();
+            return root.getCompound("ExtraAttributes").orElse(root).getString("id").orElse(null);
+        });
     }
 
     /**
@@ -2346,9 +2446,7 @@ public class CoflModClient implements ClientModInitializer {
     private boolean checkVersionCompability() {
         try {
             String v = net.minecraft.SharedConstants.getCurrentVersion().id();
-            boolean b = v.compareTo(targetVersion) == 0;
-
-            return b;
+            return com.coflnet.core.TargetVersion.accepts(v, targetVersion);
         } catch (NoSuchMethodError e){
             return false;
         }
