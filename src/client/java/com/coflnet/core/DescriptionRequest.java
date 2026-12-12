@@ -10,7 +10,12 @@ import com.google.gson.JsonObject;
 /** Inventory and context captured on the client thread; fetching never mutates displayed data. */
 public record DescriptionRequest(String title, String[] itemIds, String inventoryNbt,
                                  String username, Position position, String server, String baseUrl, boolean forceGoalRefresh,
-                                 Integer heldSlot) {
+                                 Integer heldSlot, String profileTab) {
+    public DescriptionRequest(String title, String[] itemIds, String inventoryNbt, String username,
+                              Position position, String server, String baseUrl, boolean forceGoalRefresh, Integer heldSlot) {
+        this(title, itemIds, inventoryNbt, username, position, server, baseUrl, forceGoalRefresh, heldSlot, null);
+    }
+
     public DescriptionRequest(String title, String[] itemIds, String inventoryNbt, String username,
                               Position position, String server, String baseUrl, boolean forceGoalRefresh) {
         this(title, itemIds, inventoryNbt, username, position, server, baseUrl, forceGoalRefresh, null);
@@ -22,8 +27,14 @@ public record DescriptionRequest(String title, String[] itemIds, String inventor
     }
 
     public DescriptionRequest(String title, String[] itemIds, String inventoryNbt, String username, Position position) {
+        this(title, itemIds, inventoryNbt, username, position, null);
+    }
+
+    public DescriptionRequest(String title, String[] itemIds, String inventoryNbt, String username,
+                              Position position, String profileTab) {
         this(title, itemIds.clone(), inventoryNbt, username, position == null ? null
-                : new Position(position.getX(), position.getY(), position.getZ()), Config.ServerContext, Config.BaseUrl);
+                : new Position(position.getX(), position.getY(), position.getZ()), Config.ServerContext, Config.BaseUrl,
+                false, null, profileTab);
     }
 
     public record Destination(String title, String username, String server, String baseUrl,
@@ -37,15 +48,16 @@ public record DescriptionRequest(String title, String[] itemIds, String inventor
     public boolean sameSnapshot(DescriptionRequest other) {
         return other != null && destination().equals(other.destination()) && inventoryNbt.equals(other.inventoryNbt)
                 && java.util.Arrays.equals(itemIds, other.itemIds)
-                && java.util.Objects.equals(heldSlot, other.heldSlot);
+                && java.util.Objects.equals(heldSlot, other.heldSlot)
+                && java.util.Objects.equals(profileTab, other.profileTab);
     }
 
     public DescriptionRequest withGoalRefresh() {
-        return forceGoalRefresh ? this : new DescriptionRequest(title, itemIds, inventoryNbt, username, position, server, baseUrl, true, heldSlot);
+        return forceGoalRefresh ? this : new DescriptionRequest(title, itemIds, inventoryNbt, username, position, server, baseUrl, true, heldSlot, profileTab);
     }
 
     public DescriptionRequest withHeldSlot(Integer held) {
-        return new DescriptionRequest(title, itemIds, inventoryNbt, username, position, server, baseUrl, forceGoalRefresh, held);
+        return new DescriptionRequest(title, itemIds, inventoryNbt, username, position, server, baseUrl, forceGoalRefresh, held, profileTab);
     }
 
     /**
@@ -60,6 +72,7 @@ public record DescriptionRequest(String title, String[] itemIds, String inventor
         if (server != null && !server.isBlank()) body.addProperty("server", server);
         if (position != null) body.add("position", WSClient.gson.toJsonTree(position, Position.class));
         if (heldSlot != null) body.addProperty("heldSlot", heldSlot);
+        if (profileTab != null) body.addProperty("profileTab", profileTab);
         return body;
     }
 
