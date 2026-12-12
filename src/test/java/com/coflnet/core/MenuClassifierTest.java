@@ -1,5 +1,6 @@
 package com.coflnet.core;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import java.util.function.IntFunction;
 
@@ -36,6 +37,16 @@ class MenuClassifierTest {
             assertTrue(MenuClassifier.shouldReloadOnChestChange(title, null));
         }
         assertTrue(MenuClassifier.shouldLoadDescriptionsOnOpen("Chest", true));
+    }
+
+    @Test void ordersAndStorageReadTheProfileTabLine() {
+        var tabs = List.of("Area: Hub", "Current Profile: Pear", " §bProfile: §aApple §7♲ ", "Guild: Example");
+        for (String title : new String[]{"Your Bazaar Orders", "Co-op Bazaar Orders", "Ender Chest (2/9)",
+                "Large Backpack (Slot #3)", "Chest", "Hunting Toolkit"}) {
+            assertEquals("Profile: Apple ♲", MenuClassifier.profileTab(title, () -> tabs));
+            assertNull(MenuClassifier.profileTab(title, () -> List.of("Area: Hub", "Profile: §a ")));
+        }
+        assertNull(MenuClassifier.profileTab("Bazaar ➜ Products", () -> fail("Read the tab list")));
     }
 
     @Test void storageAndOrdinaryMenusDoNotTriggerOnPlainChange() {

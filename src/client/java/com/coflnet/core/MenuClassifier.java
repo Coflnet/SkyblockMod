@@ -1,7 +1,9 @@
 package com.coflnet.core;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 public final class MenuClassifier {
@@ -12,6 +14,16 @@ public final class MenuClassifier {
 
     public static boolean isBazaarOrders(String title) {
         return "Your Bazaar Orders".equals(title) || "Co-op Bazaar Orders".equals(title);
+    }
+
+    public static String profileTab(String title, Supplier<List<String>> tabList) {
+        if (!isBazaarOrders(title) && !isStorageChest(title)) return null;
+        String prefix = "Profile:";
+        for (String line : tabList.get()) {
+            String text = FormattingCodes.strip(line).strip();
+            if (text.startsWith(prefix) && text.length() > prefix.length()) return text;
+        }
+        return null;
     }
 
     /** Order views opened before their first content packet must not upload an empty inventory. */

@@ -2001,7 +2001,8 @@ public class CoflModClient implements ClientModInitializer {
     /** Capture live inventory data on the client thread before queuing network work. */
     public static DescriptionRequest captureDescriptionRequest(String title, NonNullList<ItemStack> items, Integer heldSlot) {
         return new DescriptionRequest(title, getItemIdsFromInventory(items), inventoryToNBT(items),
-                Minecraft.getInstance().getUser().getName(), interactionPosition.current()).withHeldSlot(heldSlot);
+                Minecraft.getInstance().getUser().getName(), interactionPosition.current(),
+                MenuClassifier.profileTab(title, CoflModClient::getTabList)).withHeldSlot(heldSlot);
     }
 
     /** Index of the selected hotbar slot in the menu's slot list (menu.getItems() order), or null. */
