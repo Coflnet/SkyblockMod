@@ -1,6 +1,8 @@
 package com.coflnet;
 
 import CoflCore.commands.models.ChatMessageData;
+import com.coflnet.core.RecentSales;
+import com.coflnet.gui.sales.RecentSalesOverlay;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
@@ -10,8 +12,15 @@ import java.net.URI;
 public class Utils {
     public static  MutableComponent ChatComponent(ChatMessageData cmd) {
         MutableComponent message = Component.literal(cmd.Text);
+        String hover = cmd.Hover == null ? "" : cmd.Hover;
         if (cmd.OnClick != null) {
-            if (cmd.OnClick.startsWith("http")) {
+            var sales = RecentSalesOverlay.fromLink(cmd.OnClick);
+            if (sales != null) {
+                String command = "/cofl sales item/" + RecentSales.page(sales.tag(), sales.filters());
+                message.withStyle((style) -> style.withClickEvent(new ClickEvent.RunCommand(command)));
+                hover += (hover.isEmpty() ? "" : "\n") + "§7Opens in game instead of the browser";
+            }
+            else if (cmd.OnClick.startsWith("http")) {
                 message.withStyle((style) -> {
                     try {
                         return style.withClickEvent(new ClickEvent.OpenUrl(URI.create(cmd.OnClick)));
@@ -32,8 +41,9 @@ public class Utils {
             }
         }
 
-        if (cmd.Hover != null && !cmd.Hover.isEmpty()) {
-            message.withStyle((style) -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(cmd.Hover))));
+        if (!hover.isEmpty()) {
+            Component hoverText = Component.literal(hover);
+            message.withStyle((style) -> style.withHoverEvent(new HoverEvent.ShowText(hoverText)));
         }
         return message;
     }
