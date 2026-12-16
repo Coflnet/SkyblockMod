@@ -56,7 +56,7 @@ class RecentSalesTest {
 
     @Test void readsWebsiteLinks() {
         var filters = Map.of("Rarity", "MYTHIC", "Stars", ">5", "Reforge", "Heroic~?>");
-        String json = "{\"Rarity\":\"MYTHIC\",\"Stars\":\">5\",\"Reforge\":\"Heroic~?>\"}";
+        String json = "{\"UId\":\"0017e4271462\",\"Rarity\":\"MYTHIC\",\"Stars\":\">5\",\"Reforge\":\"Heroic~?>\"}";
         String base64 = Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
         assertEquals(filters, RecentSales.fromLink("https://sky.coflnet.com/item/HYPERION?itemFilter=" + base64).filters());
         // The link the mod creates itself reads back the same.

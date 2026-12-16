@@ -198,6 +198,8 @@ public final class RecentSales {
                     String base64 = URLDecoder.decode(pair[1].replace("+", "%2B"), StandardCharsets.UTF_8);
                     var json = JsonParser.parseString(new String(Base64.getDecoder().decode(base64), StandardCharsets.UTF_8));
                     for (var entry : json.getAsJsonObject().entrySet()) filters.put(entry.getKey(), entry.getValue().getAsString());
+                    // The server adds the id of the linked item, which leaves only sales of that very item.
+                    filters.remove("UId");
                 } else filters.put(key, URLDecoder.decode(pair[1], StandardCharsets.UTF_8));
             }
         } catch (RuntimeException invalid) { return null; }
