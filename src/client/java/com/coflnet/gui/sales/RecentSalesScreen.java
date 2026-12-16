@@ -402,7 +402,8 @@ public final class RecentSalesScreen extends Screen {
 
     private void cards(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (sales.isEmpty()) {
-            Component status = error != null ? error : item == null ? message("start") : loading ? message("loading") : message("empty");
+            Component status = error != null ? error : item == null ? message("start") : loading ? message("loading")
+                    : message(requested.isEmpty() ? "empty" : "empty_filtered");
             int y = contentTop + 20;
             for (var line : font.split(status, right - PAD - cardsLeft - 10)) {
                 graphics.centeredText(font, line, (cardsLeft + right - PAD) / 2, y, error != null ? ERROR : MUTED);
