@@ -1181,6 +1181,14 @@ public class CoflModClient implements ClientModInitializer {
                                 }
                             });
                         }
+                        if (inputArgs.length == 1 || "ah".startsWith(currentWord.toLowerCase())) {
+                            builder.suggest("ah", new Message() {
+                                @Override
+                                public String getString() {
+                                    return "Search active auctions in game: /cofl ah [search]";
+                                }
+                            });
+                        }
                         if (inputArgs.length == 1 || "displays".startsWith(currentWord.toLowerCase())) {
                             builder.suggest("displays", new Message() {
                                 @Override
@@ -1295,6 +1303,13 @@ public class CoflModClient implements ClientModInitializer {
                     if (args.length >= 1 && args[0].equalsIgnoreCase("sales")) {
                         String search = context.getArgument("args", String.class).substring("sales".length()).trim();
                         Minecraft.getInstance().execute(() -> RecentSalesOverlay.openCommand(search));
+                        return 1;
+                    }
+
+                    // Active auctions that match a text such as "hyp sharp 7".
+                    if (args.length >= 1 && args[0].equalsIgnoreCase("ah")) {
+                        String search = context.getArgument("args", String.class).substring("ah".length()).trim();
+                        Minecraft.getInstance().execute(() -> RecentSalesOverlay.openAuctions(search));
                         return 1;
                     }
 

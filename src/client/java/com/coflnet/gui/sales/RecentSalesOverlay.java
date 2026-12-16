@@ -57,6 +57,11 @@ public final class RecentSalesOverlay {
         else Minecraft.getInstance().gui.setScreen(new RecentSalesScreen(null, ItemStack.EMPTY, argument));
     }
 
+    /** {@code /cofl ah [search]}, all active auctions. */
+    public static void openAuctions(String search) {
+        Minecraft.getInstance().gui.setScreen(new AuctionSearchScreen(search));
+    }
+
     public static void open(RecentSales.Item item, ItemStack stack) {
         Minecraft.getInstance().gui.setScreen(new RecentSalesScreen(item, stack, ""));
     }
