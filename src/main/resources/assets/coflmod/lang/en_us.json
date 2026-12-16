@@ -15,6 +15,7 @@
   "screen.coflmod.sales.no_item": "No item found.",
   "screen.coflmod.sales.loading": "Loading recent sales...",
   "screen.coflmod.sales.empty": "No recent sales found.",
+  "screen.coflmod.sales.empty_filtered": "No recent sales match all filters. Remove one to see more.",
   "screen.coflmod.sales.error": "Could not load recent sales. Try again later.",
   "screen.coflmod.sales.end": "No more recent sales found.",
   "screen.coflmod.sales.limit_free": "You can see more auctions with one of our Premium options.",

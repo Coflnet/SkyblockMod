@@ -12,15 +12,8 @@ import java.net.URI;
 public class Utils {
     public static  MutableComponent ChatComponent(ChatMessageData cmd) {
         MutableComponent message = Component.literal(cmd.Text);
-        String hover = cmd.Hover == null ? "" : cmd.Hover;
         if (cmd.OnClick != null) {
-            var sales = RecentSalesOverlay.fromLink(cmd.OnClick);
-            if (sales != null) {
-                String command = "/cofl sales item/" + RecentSales.page(sales.tag(), sales.filters());
-                message.withStyle((style) -> style.withClickEvent(new ClickEvent.RunCommand(command)));
-                hover += (hover.isEmpty() ? "" : "\n") + "§7Opens in game instead of the browser";
-            }
-            else if (cmd.OnClick.startsWith("http")) {
+            if (cmd.OnClick.startsWith("http")) {
                 message.withStyle((style) -> {
                     try {
                         return style.withClickEvent(new ClickEvent.OpenUrl(URI.create(cmd.OnClick)));
@@ -41,10 +34,18 @@ public class Utils {
             }
         }
 
-        if (!hover.isEmpty()) {
-            Component hoverText = Component.literal(hover);
-            message.withStyle((style) -> style.withHoverEvent(new HoverEvent.ShowText(hoverText)));
+        if (cmd.Hover != null && !cmd.Hover.isEmpty()) {
+            message.withStyle((style) -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(cmd.Hover))));
         }
-        return message;
+        var sales = RecentSalesOverlay.fromLink(cmd.OnClick);
+        return sales == null ? message : Component.empty().append(message).append(" ").append(recentSalesButton(sales));
+    }
+
+    /** Opens the item of a website link in game. */
+    private static Component recentSalesButton(RecentSales.Item item) {
+        String command = "/cofl sales item/" + RecentSales.page(item.tag(), item.filters());
+        return Component.literal("§7[§6Recent sales§7]").withStyle((style) -> style
+                .withClickEvent(new ClickEvent.RunCommand(command))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to view recent sales in game"))));
     }
 }

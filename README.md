@@ -127,8 +127,8 @@ chat) open — toggle this with "Show info displays while a GUI is open" in `/co
 
 Hover an auction item and press **H** (or hold it with no screen open) to see its recent sales in game.
 `/cofl sales [item]` opens the same overlay with a search. Switch between sold, expired and all auctions and
-add the filters of the website; links to auction items from chat and the website hotkey open here too. Click a
-sale to view the auction on the website. Rebind H under Controls → SkyCofl keys.
+add the filters of the website. **[Recent sales]** next to item links in chat and the website hotkey open it too.
+Click a sale to view the auction on the website. Rebind H under Controls → SkyCofl keys.
 
 ## Readable Bazaar charts
 
