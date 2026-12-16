@@ -103,12 +103,12 @@ public final class RecentSales {
         return result;
     }
 
-    private static String query(Map<String, String> filters) {
+    static String query(Map<String, String> filters) {
         return filters.entrySet().stream().map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))
                 .collect(Collectors.joining("&"));
     }
 
-    private static String encode(String value) {
+    static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
@@ -170,7 +170,7 @@ public final class RecentSales {
         return filters;
     }
 
-    private static String string(JsonObject object, String key) {
+    static String string(JsonObject object, String key) {
         var value = object.get(key);
         return value == null || value.isJsonNull() ? "" : value.getAsString();
     }
