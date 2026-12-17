@@ -7,6 +7,7 @@ import com.coflnet.core.HighlightColor;
 import com.coflnet.gui.BazaarAssist;
 import com.coflnet.gui.HighlightRegistry;
 import com.coflnet.gui.bazaar.BazaarCharts;
+import com.coflnet.gui.sales.RecentSalesOverlay;
 import com.coflnet.gui.RenderUtils;
 import com.coflnet.gui.SlotWidgets;
 import net.minecraft.client.Minecraft;
@@ -63,6 +64,11 @@ public abstract class ItemHighlightMixin {
                 cir.setReturnValue(true);
                 return;
             }
+            if (RecentSalesOverlay.handleKey((Screen) (Object) this, input,
+                    cofl$hoveredSlot() == null ? ItemStack.EMPTY : cofl$hoveredSlot().getItem())) {
+                cir.setReturnValue(true);
+                return;
+            }
             // The keyPressed method now receives a KeyInput record object.
             if (CoflModClient.uploadItemKeyBinding.matches(input)) {
                 Slot hovered = cofl$hoveredSlot();
@@ -89,8 +95,9 @@ public abstract class ItemHighlightMixin {
     private void onGraphMouseClicked(MouseButtonEvent input, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         try {
             Slot slot = SlotWidgets.slotAt((Screen) (Object) this, input.x(), input.y());
-            if (BazaarCharts.handleMouse((AbstractContainerScreen<?>) (Object) this, input,
-                    slot == null ? ItemStack.EMPTY : slot.getItem())) cir.setReturnValue(true);
+            ItemStack hovered = slot == null ? ItemStack.EMPTY : slot.getItem();
+            if (BazaarCharts.handleMouse((AbstractContainerScreen<?>) (Object) this, input, hovered)
+                    || RecentSalesOverlay.handleMouse((Screen) (Object) this, input, hovered)) cir.setReturnValue(true);
         } catch (Exception e) {
             System.out.println("[ItemHighlightMixin] mouseClicked failed: " + e.getMessage());
         }

@@ -72,7 +72,11 @@ public class EventSubscribers {
             return;
         }
 
-        runOnClientThread(() -> Blaze3D.openUri(URI.create(event.url)));
+        var sales = com.coflnet.gui.sales.RecentSalesOverlay.fromLink(event.url);
+        runOnClientThread(() -> {
+            if (sales != null) com.coflnet.gui.sales.RecentSalesOverlay.open(sales, net.minecraft.world.item.ItemStack.EMPTY);
+            else Blaze3D.openUri(URI.create(event.url));
+        });
     }
 
     @Subscribe
