@@ -1,6 +1,8 @@
 package com.coflnet;
 
 import CoflCore.commands.models.ChatMessageData;
+import com.coflnet.core.RecentSales;
+import com.coflnet.gui.sales.RecentSalesOverlay;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
@@ -35,6 +37,15 @@ public class Utils {
         if (cmd.Hover != null && !cmd.Hover.isEmpty()) {
             message.withStyle((style) -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(cmd.Hover))));
         }
-        return message;
+        var sales = RecentSalesOverlay.fromLink(cmd.OnClick);
+        return sales == null ? message : Component.empty().append(message).append(" ").append(recentSalesButton(sales));
+    }
+
+    /** Opens the item of a website link in game. */
+    private static Component recentSalesButton(RecentSales.Item item) {
+        String command = "/cofl sales item/" + RecentSales.page(item.tag(), item.filters());
+        return Component.literal("§7[§6Recent sales§7]").withStyle((style) -> style
+                .withClickEvent(new ClickEvent.RunCommand(command))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to view recent sales in game"))));
     }
 }
