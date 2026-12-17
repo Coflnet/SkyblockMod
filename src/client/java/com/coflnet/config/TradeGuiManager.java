@@ -30,6 +30,10 @@ public class TradeGuiManager {
         return accountTier.contains("premium");
     }
 
+    public static String getAccountTier() {
+        return accountTier;
+    }
+
     public static void setAccountTier(String tier) {
         accountTier = tier == null ? "none" : tier.trim().toLowerCase(java.util.Locale.ROOT);
     }

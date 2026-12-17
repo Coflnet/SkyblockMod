@@ -31,10 +31,11 @@ public final class BazaarHistoryClient {
             return "/history?start=" + end.minus(duration) + "&end=" + end;
         }
     }
-    private record Response(String body, int cacheSeconds) { }
+    record Response(String body, int cacheSeconds) { }
     private static final class HttpFailure extends IOException {
         final int status;
-        HttpFailure(int status) { super("HTTP " + status); this.status = status; }
+        final String reason;
+        HttpFailure(int status, String reason) { super("HTTP " + status); this.status = status; this.reason = reason; }
     }
     static final class Cached {
         volatile long expires = Long.MAX_VALUE;
@@ -135,6 +136,20 @@ public final class BazaarHistoryClient {
         return entry != null && entry.warn(System.nanoTime());
     }
 
+    /** The message the API sent along with a failure, or null. */
+    public static String reason(Throwable error) {
+        while (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
+        return error instanceof HttpFailure failure ? failure.reason : null;
+    }
+
+    static String parseReason(String body) {
+        try {
+            return com.google.gson.JsonParser.parseString(body).getAsJsonObject().get("message").getAsString();
+        } catch (RuntimeException noMessage) { return null; }
+    }
+
+    public static boolean isProduct(String tag) { return resolve(new BazaarGraphTarget(tag, tag)) != null; }
+
     public static boolean retryable(Throwable error) {
         while (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
         if (error instanceof HttpFailure failure) return failure.status >= 500;
@@ -192,20 +207,21 @@ public final class BazaarHistoryClient {
         if (until.isAfter(retryAt)) retryAt = until;
     }
 
-    private static CompletableFuture<Response> get(String path) {
-        if (Instant.now().isBefore(retryAt)) return CompletableFuture.failedFuture(new HttpFailure(429));
+    static CompletableFuture<Response> get(String path) {
+        if (Instant.now().isBefore(retryAt)) return CompletableFuture.failedFuture(new HttpFailure(429, null));
         var request = HttpRequest.newBuilder(URI.create("https://sky.coflnet.com/api" + path))
                 .timeout(Duration.ofSeconds(10)).header("Accept", "application/json")
                 .header("Accept-Encoding", "gzip").header("User-Agent", "SkyCofl/2.0.0").GET().build();
         return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()).orTimeout(12, TimeUnit.SECONDS).thenApplyAsync(response -> {
             if (response.statusCode() == 429) pauseRequests(response.headers().firstValue("Retry-After").orElse(null));
-            if (response.statusCode() != 200) throw new CompletionException(new HttpFailure(response.statusCode()));
             try {
                 byte[] bytes = response.body();
                 if (response.headers().firstValue("Content-Encoding").orElse("").equalsIgnoreCase("gzip")) {
                     try (var gzip = new GZIPInputStream(new ByteArrayInputStream(bytes))) { bytes = gzip.readNBytes(4 * 1024 * 1024 + 1); }
                 }
                 if (bytes.length > 4 * 1024 * 1024) throw new IOException("History response too large");
+                if (response.statusCode() != 200)
+                    throw new HttpFailure(response.statusCode(), parseReason(new String(bytes, StandardCharsets.UTF_8)));
                 int seconds = 300;
                 var match = java.util.regex.Pattern.compile("max-age=(\\d+)").matcher(response.headers().firstValue("Cache-Control").orElse(""));
                 if (match.find()) seconds = Math.clamp(Long.parseLong(match.group(1)), 0, 3600);
