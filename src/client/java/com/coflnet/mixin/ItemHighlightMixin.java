@@ -6,11 +6,13 @@ import com.coflnet.PerfTracer;
 import com.coflnet.core.HighlightColor;
 import com.coflnet.gui.HighlightRegistry;
 import com.coflnet.gui.bazaar.BazaarCharts;
+import com.coflnet.gui.sales.RecentSalesOverlay;
 import com.coflnet.gui.RenderUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -56,6 +58,11 @@ public abstract class ItemHighlightMixin {
                 cir.setReturnValue(true);
                 return;
             }
+            if (RecentSalesOverlay.handleKey((Screen) (Object) this, input,
+                    hoveredSlot == null ? ItemStack.EMPTY : hoveredSlot.getItem())) {
+                cir.setReturnValue(true);
+                return;
+            }
             // The keyPressed method now receives a KeyInput record object.
             if (CoflModClient.uploadItemKeyBinding.matches(input)) {
                 if (hoveredSlot != null && hoveredSlot.hasItem()) {
@@ -71,8 +78,9 @@ public abstract class ItemHighlightMixin {
     private void onGraphMouseClicked(MouseButtonEvent input, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         try {
             Slot slot = getHoveredSlot(input.x(), input.y());
-            if (BazaarCharts.handleMouse((AbstractContainerScreen<?>) (Object) this, input,
-                    slot == null ? ItemStack.EMPTY : slot.getItem())) cir.setReturnValue(true);
+            ItemStack hovered = slot == null ? ItemStack.EMPTY : slot.getItem();
+            if (BazaarCharts.handleMouse((AbstractContainerScreen<?>) (Object) this, input, hovered)
+                    || RecentSalesOverlay.handleMouse((Screen) (Object) this, input, hovered)) cir.setReturnValue(true);
         } catch (Exception e) {
             System.out.println("[ItemHighlightMixin] mouseClicked failed: " + e.getMessage());
         }

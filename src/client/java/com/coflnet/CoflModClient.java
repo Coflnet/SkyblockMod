@@ -29,6 +29,7 @@ import CoflCore.configuration.Config;
 import CoflCore.configuration.GUIType;
 import com.coflnet.gui.BinGUI;
 import com.coflnet.gui.bazaar.BazaarCharts;
+import com.coflnet.gui.sales.RecentSalesOverlay;
 import com.coflnet.core.DescriptionEndpointOverride;
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -299,6 +300,7 @@ public class CoflModClient implements ClientModInitializer {
             SKYCOFL_CATEGORY));
 
         BazaarCharts.initialize(SKYCOFL_CATEGORY);
+        RecentSalesOverlay.initialize(SKYCOFL_CATEGORY);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             // Feeds the dev-mode render-thread stall watchdog; cheap even when off.
@@ -306,6 +308,7 @@ public class CoflModClient implements ClientModInitializer {
             goalProgressTick(client);
             statsAutoCloseTick(client);
             BazaarCharts.tick(client);
+            RecentSalesOverlay.tick(client);
 
             // Process scoreboard updates if dirty flag is set (set by ScoreboardMixin)
             if (scoreboardDirty && client.player != null) {
@@ -1170,6 +1173,14 @@ public class CoflModClient implements ClientModInitializer {
                                 }
                             });
                         }
+                        if (inputArgs.length == 1 || "sales".startsWith(currentWord.toLowerCase())) {
+                            builder.suggest("sales", new Message() {
+                                @Override
+                                public String getString() {
+                                    return "Look up recent sales in game: /cofl sales [item]";
+                                }
+                            });
+                        }
                         if (inputArgs.length == 1 || "displays".startsWith(currentWord.toLowerCase())) {
                             builder.suggest("displays", new Message() {
                                 @Override
@@ -1277,6 +1288,13 @@ public class CoflModClient implements ClientModInitializer {
                             sendChatMessage("§7Trade overlay is currently " + (current ? "§aon" : "§coff"));
                             sendChatMessage("§7Usage: §e/cofl tradegui <on/off>");
                         }
+                        return 1;
+                    }
+
+                    // Recent sales of an item, with the filters of the website.
+                    if (args.length >= 1 && args[0].equalsIgnoreCase("sales")) {
+                        String search = context.getArgument("args", String.class).substring("sales".length()).trim();
+                        Minecraft.getInstance().execute(() -> RecentSalesOverlay.openCommand(search));
                         return 1;
                     }
 
