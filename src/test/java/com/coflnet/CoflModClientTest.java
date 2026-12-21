@@ -1,5 +1,6 @@
 package com.coflnet;
 
+import CoflCore.CoflCore;
 import CoflCore.commands.CommandType;
 import CoflCore.commands.JsonStringCommand;
 import CoflCore.configuration.LocalConfig;
@@ -81,6 +82,21 @@ class CoflModClientTest {
         assertTrue(LocalConfig.createDefaultConfig().knownCommands.containsKey("shareitem"));
     }
 
+    @Test void localAutocompleteOffersTradeGuiAndItsOptions() throws Exception {
+        var previous = CoflCore.config;
+        CoflCore.config = LocalConfig.createDefaultConfig();
+        CoflCore.config.knownCommands.clear();
+        try {
+            var dispatcher = commandDispatcher();
+            assertTrue(suggestionsFor(dispatcher, "cofl tra").contains("cofl tradegui"));
+            assertEquals(List.of("cofl tradegui off", "cofl tradegui on"), suggestionsFor(dispatcher, "cofl tradegui "));
+            assertEquals(List.of("cofl tradegui off"), suggestionsFor(dispatcher, "cofl TRADEGUI of"));
+            assertTrue(suggestionsFor(dispatcher, "cofl tradegui invalid").isEmpty());
+        } finally {
+            CoflCore.config = previous;
+        }
+    }
+
     @Test void enablingACustomPurchaseOverlayWarnsAboutHypixelRules() throws Exception {
         assertTrue(chatAfter("cofl setgui cofl").stream().anyMatch(line -> line.contains("Hypixel rules")),
                 "no Hypixel rules note after /cofl setgui cofl");
@@ -99,15 +115,24 @@ class CoflModClientTest {
         set(Minecraft.class, minecraft, "gameThread", Thread.currentThread()); // execute() runs inline
         set(Minecraft.class, null, "instance", minecraft);
         try {
-            CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
-            Method register = CoflModClient.class.getDeclaredMethod("registerDefaultCommands", CommandDispatcher.class, String.class);
-            register.setAccessible(true);
-            register.invoke(new CoflModClient(), dispatcher, "cofl");
-            dispatcher.execute(command, null);
+            commandDispatcher().execute(command, null);
         } finally {
             set(Minecraft.class, null, "instance", previous);
         }
         return chat;
+    }
+
+    private static CommandDispatcher<FabricClientCommandSource> commandDispatcher() throws Exception {
+        CommandDispatcher<FabricClientCommandSource> dispatcher = new CommandDispatcher<>();
+        Method register = CoflModClient.class.getDeclaredMethod("registerDefaultCommands", CommandDispatcher.class, String.class);
+        register.setAccessible(true);
+        register.invoke(new CoflModClient(), dispatcher, "cofl");
+        return dispatcher;
+    }
+
+    private static List<String> suggestionsFor(CommandDispatcher<FabricClientCommandSource> dispatcher, String command) {
+        return dispatcher.getCompletionSuggestions(dispatcher.parse(command, null)).join().getList().stream()
+                .map(suggestion -> suggestion.apply(command)).toList();
     }
 
     /** Collects the chat lines the mod displays; created without its constructor, which needs a client. */
