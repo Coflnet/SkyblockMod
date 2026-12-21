@@ -1124,6 +1124,19 @@ public class CoflModClient implements ClientModInitializer {
                 })
                 .then(ClientCommands.argument("args", StringArgumentType.greedyString())
                 .suggests((context, builder) -> {
+                    String remaining = builder.getRemainingLowerCase();
+                    if (remaining.startsWith("tradegui ")) {
+                        if ("tradegui on".startsWith(remaining)) {
+                            builder.suggest("tradegui on", () -> "Enable the trade overlay");
+                        }
+                        if ("tradegui off".startsWith(remaining)) {
+                            builder.suggest("tradegui off", () -> "Disable the trade overlay");
+                        }
+                        return builder.buildFuture();
+                    }
+                    if ("tradegui".startsWith(remaining)) {
+                        builder.suggest("tradegui", () -> "Toggle the trade overlay: /cofl tradegui <on/off>");
+                    }
                     String input = context.getInput();
                     String[] inputArgs = input.split(" ");;
                     String currentWord = inputArgs.length > 0 ? inputArgs[inputArgs.length - 1] : "";
