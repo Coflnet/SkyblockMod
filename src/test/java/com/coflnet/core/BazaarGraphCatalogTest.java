@@ -51,4 +51,13 @@ class BazaarGraphCatalogTest {
         assertNull(catalog.resolve(BazaarGraphTarget.from("UNKNOWN_MAP", "Rend III", Map.of())));
         assertEquals("ENCHANTMENT_ULTIMATE_REND_5", catalog.resolve(BazaarGraphTarget.from("ENCHANTED_BOOK", "Enchanted Book", Map.of("ultimate_rend",5))).id());
     }
+
+    @Test void resolvesLootingWithItsDisplayNameAndBazaarProductId() {
+        var catalog = BazaarGraphCatalog.parse("""
+                [{"tag":"ENCHANTMENT_LOOTING_NEW_7","name":"Looting New VII","flags":"BAZAAR"}]
+                """);
+        var expected = new BazaarGraphTarget("ENCHANTMENT_LOOTING_NEW_7", "Looting VII");
+        assertEquals(expected, BazaarGraphTarget.from("ENCHANTED_BOOK", "Enchanted Book", Map.of("looting_new", 7)));
+        assertEquals(expected, catalog.resolve(BazaarGraphTarget.from("", "§aBUY §fLooting VII", Map.of())));
+    }
 }
