@@ -61,6 +61,12 @@ class MenuClassifierTest {
         assertTrue(MenuClassifier.shouldReloadOnChestChange("Bazaar Order", "§aFlip Order"));
     }
 
+    @Test void petSitterRefreshesWhenThePetOrHireButtonArrives() {
+        assertTrue(MenuClassifier.shouldReloadOnChestChange("Pet Sitter", "§aHire Kat"));
+        assertTrue(MenuClassifier.shouldReloadOnChestChange("Pet Sitter", "§5[Lvl 100] Sheep"));
+        assertFalse(MenuClassifier.shouldReloadOnChestChange("Another Menu", "§aHire Kat"));
+    }
+
     @Test void minionMenuRequiresSixRowsAndEitherControlInItsOwnSlot() {
         String[] names = new String[54];
         IntFunction<String> tag = slot -> slot == 4 ? "LILY_PAD_GENERATOR_7" : null;
