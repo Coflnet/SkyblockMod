@@ -45,13 +45,14 @@ public final class MenuClassifier {
 
     /**
      * Whether a real change of a chest slot should reload descriptions. Storage never does; the
-     * order and create-auction menus always do; everything else only for marker items.
+     * order, create-auction and Pet Sitter menus always do; everything else only for marker items.
      */
     public static boolean shouldReloadOnChestChange(String title, String packetItemName) {
         if (isStorageChest(title)) {
             return false;
         }
-        return isBazaarOrders(title) || isCreateAuction(title) || isReloadMarkerName(packetItemName);
+        return isBazaarOrders(title) || isCreateAuction(title) || "Pet Sitter".equals(title)
+                || isReloadMarkerName(packetItemName);
     }
 
     /** Check the layout and controls before reading the generator's custom data. */
