@@ -5,7 +5,6 @@ import com.coflnet.CoflModClient;
 import com.coflnet.PerfTracer;
 import com.coflnet.core.HighlightColor;
 import com.coflnet.core.HighlightRegistry;
-import com.coflnet.gui.BazaarAssist;
 import com.coflnet.gui.bazaar.BazaarCharts;
 import com.coflnet.gui.RenderUtils;
 import com.coflnet.gui.SlotWidgets;
@@ -16,7 +15,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -75,16 +73,6 @@ public abstract class ItemHighlightMixin {
         }
     }
 
-    @Inject(method = "slotClicked", at = @At("HEAD"))
-    private void cofl_onSlotClicked(SlotWidget widget, int slotId, int button, ContainerInput input, CallbackInfo ci) {
-        if (widget == null) return;
-        try {
-            BazaarAssist.onSlotClicked(((AbstractContainerScreen<?>) (Object) this).getMenu(), widget.slot());
-        } catch (Exception e) {
-            System.out.println("[ItemHighlightMixin] slotClicked failed: " + e.getMessage());
-        }
-    }
-
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void onGraphMouseClicked(MouseButtonEvent input, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         try {
@@ -118,10 +106,8 @@ public abstract class ItemHighlightMixin {
                 versionChanged = true;
             }
             cofl_lastDescriptionsVersion = currentVersion;
-            boolean backendHighlight = false;
 
-            var widgets = SlotWidgets.of(screen);
-            for (SlotWidget widget : widgets) {
+            for (SlotWidget widget : SlotWidgets.of(screen)) {
                 Slot slot = widget.slot();
                 int i = slot.index;
                 if (i < 0 || i >= slotCount || !slot.isActive()) continue;
@@ -151,26 +137,11 @@ public abstract class ItemHighlightMixin {
                 }
 
                 if (cofl_highlightColor[i] != 0) {
-                    backendHighlight = true;
                     if (cofl_highlightOutline[i]) {
                         RenderUtils.drawRectOutline(context, SlotWidgets.itemX(widget), SlotWidgets.itemY(widget), 16, 16, 2, 0x00000000, cofl_highlightColor[i]);
                     } else {
                         RenderUtils.drawRect(context, SlotWidgets.itemX(widget), SlotWidgets.itemY(widget), 16, 16, cofl_highlightColor[i]);
                     }
-                }
-            }
-            BazaarAssist.reportBackendHighlight(screen.getMenu(), backendHighlight);
-            if (!BazaarAssist.hasVisibleGuidance(screen.getMenu())) return;
-
-            int next = BazaarAssist.outlineSlot(screen.getMenu());
-            for (SlotWidget widget : widgets) {
-                Slot slot = widget.slot();
-                if (slot.index < 0 || slot.index >= slotCount || !slot.isActive()) continue;
-                int mark = BazaarAssist.markColor(screen.getMenu(), slot.index);
-                if (mark != 0) RenderUtils.drawRect(context, SlotWidgets.itemX(widget), SlotWidgets.itemY(widget), 16, 16, mark);
-                if (slot.index == next) {
-                    RenderUtils.drawRectOutline(context, SlotWidgets.itemX(widget), SlotWidgets.itemY(widget),
-                            16, 16, 2, 0x00000000, BazaarAssist.outlineColor());
                 }
             }
         } catch (Exception e) {
