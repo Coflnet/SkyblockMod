@@ -21,6 +21,7 @@ public record BazaarGraphTarget(String id, String query) {
             if (level < 1 || level > 50) return null;
             String key = enchant.getKey().toUpperCase(Locale.ROOT);
             id = "ENCHANTMENT_" + key + "_" + level;
+            if (key.equals("LOOTING_NEW")) key = "LOOTING";
             if (key.startsWith("ULTIMATE_") && !key.equals("ULTIMATE_WISE")) key = key.substring(9);
             var words = new StringBuilder();
             for (String word : key.toLowerCase(Locale.ROOT).split("_")) {
