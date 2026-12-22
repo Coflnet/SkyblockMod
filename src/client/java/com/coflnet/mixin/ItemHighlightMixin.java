@@ -4,7 +4,7 @@ import CoflCore.handlers.DescriptionHandler;
 import com.coflnet.CoflModClient;
 import com.coflnet.PerfTracer;
 import com.coflnet.core.HighlightColor;
-import com.coflnet.gui.HighlightRegistry;
+import com.coflnet.core.HighlightRegistry;
 import com.coflnet.gui.bazaar.BazaarCharts;
 import com.coflnet.gui.RenderUtils;
 import net.minecraft.client.Minecraft;
@@ -118,8 +118,8 @@ public abstract class ItemHighlightMixin {
                                     if (color.isEmpty()) continue; // malformed colour: skip this slot, don't throw every frame
                                     // The tooltip map is keyed by "name;count" and survives menu changes, so only
                                     // show highlights that were confirmed for this menu and this item name.
-                                    if (HighlightRegistry.isStale(CoflModClient.getIdFromStack(stack),
-                                            screen.getTitle().getString(), stack.getHoverName().getString())) continue;
+                                    if (!HighlightRegistry.isConfirmed(CoflModClient.highlightKey(stack,
+                                            screen.getTitle().getString(), tooltip))) continue;
                                     cofl_highlightColor[i] = color.getAsInt();
                                     cofl_highlightOutline[i] = tooltip.line < 0;
                                 }
