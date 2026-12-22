@@ -523,11 +523,11 @@ public class CoflModClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register(perfWrapAfterInit("afterInit.loadDescriptions", (client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof AbstractContainerScreen<?> hs) {
                 knownIds.clear();
-                // AFTER_INIT also fires on resize; only a different menu invalidates highlight records.
+                // AFTER_INIT also fires on resize; only a different menu re-checks highlight records.
                 if (hs.getMenu() != highlightMenu) {
                     highlightMenu = hs.getMenu();
                     invalidateDescriptionRequest();
-                    com.coflnet.gui.HighlightRegistry.clear();
+                    com.coflnet.core.HighlightRegistry.menuOpened(hs.getTitle().getString());
                 }
                 // A fresh order view confirms state even when its items have not changed.
                 if (com.coflnet.core.MenuClassifier.isBazaarOrders(hs.getTitle().getString())) {
@@ -1957,8 +1957,7 @@ public class CoflModClient implements ClientModInitializer {
                     if (tooltips == null) continue;
                     for (var tooltip : tooltips) {
                         if ("HIGHLIGHT".equals(tooltip.type)) {
-                            com.coflnet.gui.HighlightRegistry.record(id, title, stack.getHoverName().getString());
-                            break;
+                            com.coflnet.core.HighlightRegistry.confirm(highlightKey(stack, title, tooltip));
                         }
                     }
                 }
@@ -1967,6 +1966,15 @@ public class CoflModClient implements ClientModInitializer {
             System.out.println("[highlight] recording failed: " + e);
         }
         descriptionsVersion.incrementAndGet();
+    }
+
+    /** Identity of a highlight; bazaar orders also carry their first lore line. */
+    public static com.coflnet.core.HighlightRegistry.Key highlightKey(ItemStack stack, String title,
+                                                                      DescriptionHandler.DescModification highlight) {
+        var lore = stack.getOrDefault(DataComponents.LORE, net.minecraft.world.item.component.ItemLore.EMPTY).lines();
+        String firstLine = MenuClassifier.isBazaarOrders(title) && !lore.isEmpty() ? lore.get(0).getString() : "";
+        return new com.coflnet.core.HighlightRegistry.Key(getIdFromStack(stack), title,
+                stack.getHoverName().getString(), firstLine, highlight.line < 0);
     }
 
     /** Force a fresh upload while preserving other storage destinations waiting to be sent. */
