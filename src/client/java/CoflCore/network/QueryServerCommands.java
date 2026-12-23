@@ -7,6 +7,7 @@ import com.google.gson.GsonBuilder;
 
 import java.net.HttpURLConnection;
 import java.io.*;
+import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -18,6 +19,7 @@ public class QueryServerCommands {
             "https://sky-mod.coflnet.com/api/mod/description/modifications"
     };
     static volatile int preferredDescriptionEndpoint = -1;
+    private static final int MAX_LOGGED_ERROR_BYTES = 500;
 	
 	private static Gson gson = new GsonBuilder().create();
 	
@@ -135,22 +137,35 @@ public class QueryServerCommands {
         for (int pass = -1; pass < endpoints.length; pass++) {
             int index = pass < 0 ? first : pass;
             if (index < 0 || (pass >= 0 && index == first)) continue;
+            long started = System.nanoTime();
             try {
                 String response = postOnce(endpoints[index], data, username, true);
                 preferredDescriptionEndpoint = index;
                 return response;
             } catch (HttpStatusException e) {
+                logFailedAttempt(endpoints[index], data, started, e);
                 if (e.status < 500) {
                     System.err.println("[descriptions] Request failed without further fallback: " + e);
                     return null;
                 }
                 lastFailure = e;
             } catch (IOException e) {
+                logFailedAttempt(endpoints[index], data, started, e);
                 lastFailure = e;
             }
         }
         if (lastFailure != null) System.err.println("[descriptions] All endpoints failed: " + lastFailure);
         return null;
+    }
+
+    /** Names the server, duration and upload size, so a player's log shows which attempt went wrong. */
+    private static void logFailedAttempt(String endpoint, String data, long startedNanos, IOException failure) {
+        long millis = (System.nanoTime() - startedNanos) / 1_000_000;
+        int bytes = data.getBytes(StandardCharsets.UTF_8).length;
+        String response = failure instanceof HttpStatusException status && !status.body.isEmpty()
+                ? " response=" + status.body : "";
+        System.err.println("[descriptions] Attempt failed server=" + URI.create(endpoint).getAuthority()
+                + " ms=" + millis + " request_bytes=" + bytes + " error=" + failure + response);
     }
 
     private static String postOnce(String uri, String data, String username, boolean description) throws IOException {
@@ -170,8 +185,7 @@ public class QueryServerCommands {
                 try {
                     int status = con.getResponseCode();
                     if (status >= 300 && status < 500) {
-                        drainAndClose(con.getErrorStream());
-                        throw new HttpStatusException(status);
+                        throw new HttpStatusException(status, readErrorAndClose(con.getErrorStream()));
                     }
                 } catch (HttpStatusException status) {
                     throw status;
@@ -183,8 +197,7 @@ public class QueryServerCommands {
         }
         int responseCode = con.getResponseCode();
         if (responseCode < 200 || responseCode >= (description ? 300 : 400)) {
-            drainAndClose(con.getErrorStream());
-            throw new HttpStatusException(responseCode);
+            throw new HttpStatusException(responseCode, readErrorAndClose(con.getErrorStream()));
         }
         ByteArrayOutputStream result = new ByteArrayOutputStream();
         try (InputStream in = new BufferedInputStream(con.getInputStream())) {
@@ -196,23 +209,27 @@ public class QueryServerCommands {
 
     private static class HttpStatusException extends IOException {
         final int status;
-        HttpStatusException(int status) {
+        final String body;
+        HttpStatusException(int status, String body) {
             super("HTTP error code: " + status);
             this.status = status;
+            this.body = body;
         }
     }
 
 	// Reads an error stream to EOF and closes it so its socket can be reused (keep-alive). Never
 	// throws - reconnecting on the next request is the harmless fallback if draining fails.
-	private static void drainAndClose(InputStream stream) {
+	// Returns the start of the body on a single line for the log.
+	private static String readErrorAndClose(InputStream stream) {
 		if (stream == null)
-			return;
+			return "";
+		ByteArrayOutputStream start = new ByteArrayOutputStream();
 		try (InputStream in = stream) {
 			byte[] buffer = new byte[1024];
-			while (in.read(buffer) != -1) {
-				// discard
-			}
+			for (int length; (length = in.read(buffer)) != -1; )
+				start.write(buffer, 0, Math.min(length, MAX_LOGGED_ERROR_BYTES - start.size()));
 		} catch (IOException ignored) {
 		}
+		return start.toString(StandardCharsets.UTF_8).replaceAll("[\\s\\p{Cntrl}]+", " ").trim();
 	}
 }
