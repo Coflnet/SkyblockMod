@@ -123,6 +123,16 @@ saved as fractions of the screen, so they hold up across resolution and GUI-scal
 "Permanent" means the displays stay up while a container/other GUI is open too, not just with nothing (or
 chat) open — toggle this with "Show info displays while a GUI is open" in `/cofl` → SkyCofl settings.
 
+## Recent sales
+
+Hover an auction item and press **H** (or hold it with no screen open) to see its recent sales in game.
+`/cofl sales [item]` opens the same overlay with a search. Switch between sold, expired and all auctions and
+add the filters of the website. **[Recent sales]** next to item links in chat and the website hotkey open it too.
+Click a sale to view the auction on the website. Rebind H under Controls → SkyCofl keys.
+
+`/cofl ah <search>` searches all active auctions with a text such as `hyp sharp 7`, like the auction explorer on the
+website. Every part of the text becomes a filter that can be changed or removed. Click an auction to open it in game.
+
 ## Readable Bazaar charts
 
 Native Bazaar price and volume graph tooltips are drawn as labelled charts using only the samples
