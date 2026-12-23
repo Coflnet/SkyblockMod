@@ -1424,7 +1424,8 @@ public class CoflModClient implements ClientModInitializer {
                     com.coflnet.core.PurchaseOverlayNotice.forCommand(args).ifPresent(CoflModClient::sendChatMessage);
                     // Pass to CoflSkyCommand for other commands
                     String usernameSnapshot = username;
-                    backgroundQueue.submit(() -> CoflSkyCommand.processCommand(args, usernameSnapshot));
+                    String[] sentArgs = com.coflnet.core.UnreadableSellPrice.attachTo(args, System.currentTimeMillis());
+                    backgroundQueue.submit(() -> CoflSkyCommand.processCommand(sentArgs, usernameSnapshot));
                     return 1;
                 })));
     }
