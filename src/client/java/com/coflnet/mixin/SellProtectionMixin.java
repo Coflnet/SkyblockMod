@@ -2,7 +2,9 @@ package com.coflnet.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.coflnet.config.SellProtectionManager;
+import com.coflnet.core.UnreadableSellPrice;
 import com.coflnet.utils.SellAmountParser;
+import com.coflnet.utils.SellProtectionMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -12,7 +14,6 @@ import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -104,12 +105,13 @@ public abstract class SellProtectionMixin {
             }
 
             if (shouldBlock) {
+                if (sellAmount == SellAmountParser.getDefaultProtectionAmount()) {
+                    UnreadableSellPrice.record(screenTitle, itemName, SellAmountParser.tooltipText(clickedItem), System.currentTimeMillis());
+                }
                 // Send warning message to chat
                 Minecraft client = Minecraft.getInstance();
                 if (client.player != null) {
-                    String formattedAmount = formatCoins(sellAmount);
-                    String message = "§c[SkyCofl Sell Protection] §fBlocked click on §e" + protection + "§f (§6" + formattedAmount + " coins§f)! Hold §bCtrl§f to override.";
-                    client.player.sendSystemMessage(Component.literal(message));
+                    client.player.sendSystemMessage(SellProtectionMessage.blocked(protection, sellAmount));
                 }
 
                 // Cancel the click
@@ -121,18 +123,6 @@ public abstract class SellProtectionMixin {
         } catch (Exception e) {
             System.out.println("[SellProtectionMixin] click check failed: " + e.getMessage());
             return false;
-        }
-    }
-
-    private String formatCoins(long coins) {
-        if (coins >= 1000000000) {
-            return String.format(java.util.Locale.US, "%.1fB", coins / 1000000000.0);
-        } else if (coins >= 1000000) {
-            return String.format(java.util.Locale.US, "%.1fM", coins / 1000000.0);
-        } else if (coins >= 1000) {
-            return String.format(java.util.Locale.US, "%.1fK", coins / 1000.0);
-        } else {
-            return String.valueOf(coins);
         }
     }
 }

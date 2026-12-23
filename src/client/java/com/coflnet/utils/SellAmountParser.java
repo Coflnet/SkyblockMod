@@ -115,6 +115,19 @@ public class SellAmountParser {
         return DEFAULT_PROTECTION_AMOUNT;
     }
     
+    /** The tooltip as plain text for a bug report, or the reason why it is not available. */
+    public static List<String> tooltipText(ItemStack item) {
+        try {
+            return item.getTooltipLines(
+                Item.TooltipContext.EMPTY,
+                Minecraft.getInstance().player,
+                net.minecraft.world.item.TooltipFlag.NORMAL
+            ).stream().map(Component::getString).toList();
+        } catch (Exception e) {
+            return List.of("tooltip failed: " + e);
+        }
+    }
+
     /**
      * @return the default amount used when parsing fails (triggers protection)
      */
