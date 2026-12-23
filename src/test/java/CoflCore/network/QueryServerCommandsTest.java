@@ -8,7 +8,9 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.net.InetSocketAddress;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -135,6 +137,40 @@ public class QueryServerCommandsTest {
         QueryServerCommands.preferredDescriptionEndpoint = -1;
         assertNull(QueryServerCommands.postDescriptionWithFallback(urls, "{}", "tester", -1));
         assertEquals(-1, QueryServerCommands.preferredDescriptionEndpoint);
+    }
+
+    @Test public void failedAttemptsLogServerSizeAndShortenedResponse() throws Exception {
+        List<String> order = new ArrayList<>();
+        HttpServer sky = stub("sky", 503, order);
+        HttpServer commands = stub("commands", 400, order);
+        commands.removeContext("/api/mod/description/modifications");
+        commands.createContext("/api/mod/description/modifications", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            byte[] response = ("body\nrequired " + "x".repeat(5000) + "END").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(400, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        PrintStream original = System.err;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            assertNull(QueryServerCommands.postDescriptionWithFallback(
+                    new String[]{url(sky), url(commands)}, "{\"a\":\"§\"}", "tester", -1));
+        } finally {
+            System.setErr(original);
+            sky.stop(0); commands.stop(0);
+        }
+        List<String> attempts = captured.toString(StandardCharsets.UTF_8).lines()
+                .filter(line -> line.contains("Attempt failed")).toList();
+        assertEquals(2, attempts.size());
+        assertTrue(attempts.get(0), attempts.get(0).contains("server=127.0.0.1:" + sky.getAddress().getPort() + " ms="));
+        assertTrue(attempts.get(0), attempts.get(0).contains("request_bytes=10 error="));
+        assertTrue(attempts.get(0), attempts.get(0).endsWith("HTTP error code: 503"));
+        assertTrue(attempts.get(1), attempts.get(1).contains("HTTP error code: 400 response=body required xxx"));
+        assertFalse(attempts.get(1), attempts.get(1).contains("END"));
+        assertFalse(captured.toString(StandardCharsets.UTF_8)
+                .contains(SessionManager.GetCoflSession("tester").SessionUUID));
     }
 
     @Test public void customPostUsesOnlySpecifiedEndpoint() throws Exception {
