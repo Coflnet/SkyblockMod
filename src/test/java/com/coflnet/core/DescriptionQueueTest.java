@@ -193,6 +193,28 @@ class DescriptionQueueTest {
         }
     }
 
+    @Test void onlyTheNewestFailedRequestRemovesThePanel(@TempDir Path directory) throws Exception {
+        try (var backend = new Backend(directory)) {
+            backend.response = "[]";
+            var queue = new DescriptionQueue(Runnable::run, 0);
+            var shown = new LinkedBlockingQueue<Integer>();
+            DescriptionState.apply(backend.request("previous", null), new Gson().fromJson(
+                    "[[],[{\"type\":\"SUGGEST\",\"value\":\"Enter price: previous\"}]]", DescriptionHandler.DescModification[][].class));
+            for (String inventory : new String[]{"old", "new"}) {
+                var request = backend.request(inventory, null);
+                long sequence = queue.nextSequence();
+                queue.submit(request, response -> fail("invalid response applied"), () -> {
+                    if (queue.isCurrent(sequence)) DescriptionState.loadFailed(request);
+                    shown.add(DescriptionState.panel().length);
+                });
+                assertTrue(backend.firstReceived.await(2, TimeUnit.SECONDS));
+            }
+            backend.releaseFirst.countDown();
+            assertEquals(1, shown.poll(2, TimeUnit.SECONDS), "a newer request is still loading");
+            assertEquals(0, shown.poll(2, TimeUnit.SECONDS));
+        }
+    }
+
     @Test void resetClearsTheCurrentPanelAndKeepsItsListener() {
         var updates = new java.util.concurrent.atomic.AtomicInteger();
         DescriptionState.setRefreshCallback((ids, title) -> updates.incrementAndGet());

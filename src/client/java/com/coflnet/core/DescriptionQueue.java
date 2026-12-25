@@ -53,6 +53,9 @@ public final class DescriptionQueue {
     /** A detached trade request shares display freshness with ordinary inventory requests. */
     public synchronized long reserveResponse() { lastRequest = null; return ++sequence; }
 
+    /** The sequence that the next submitted request will get. */
+    public synchronized long nextSequence() { return sequence + 1; }
+
     public synchronized boolean isCurrent(long responseSequence) { return responseSequence == sequence; }
 
     /** A new session must never send or display snapshots captured in the previous one. */
