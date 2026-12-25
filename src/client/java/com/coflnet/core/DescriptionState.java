@@ -46,6 +46,13 @@ public final class DescriptionState {
         if (callback != null) callback.onDescriptionRefresh(request.itemIds(), request.title());
     }
 
+    /** Loading finally failed, so the previous panel may describe other items than the ones shown now. */
+    public static void loadFailed(DescriptionRequest request) {
+        panels.remove(request.title());
+        panel = EMPTY_PANEL;
+        if (callback != null) callback.onDescriptionRefresh(request.itemIds(), request.title());
+    }
+
     private static boolean canCache(DescriptionHandler.DescModification[] lines) {
         for (var line : lines) {
             if ("SUGGEST".equals(line.type)) return false;

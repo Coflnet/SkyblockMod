@@ -41,6 +41,33 @@ class DescriptionStateTest {
     }
 
     @Test
+    void failedLoadRemovesTheSuggestionOfThePreviousItem() {
+        var updates = new java.util.concurrent.atomic.AtomicInteger();
+        Object screen = new Object();
+        DescriptionState.openPanel("Create BIN Auction", screen);
+        DescriptionState.apply(request("Create BIN Auction"), new DescriptionHandler.DescModification[][] {
+                panel("SUGGEST", "Enter price: 1234")});
+        DescriptionState.setRefreshCallback((ids, title) -> updates.incrementAndGet());
+
+        DescriptionState.loadFailed(request("Create BIN Auction"));
+
+        assertEquals(0, DescriptionState.panel().length);
+        assertEquals(1, updates.get(), "the open menu must redraw without the panel");
+    }
+
+    @Test
+    void failedLoadRemovesOnlyTheCachedPanelOfItsTitle() {
+        applyPanel("Backpack", "backpack summary");
+        applyPanel("Chest", "chest summary");
+        assertPanel("chest summary", DescriptionState.openPanel("Chest", new Object()));
+
+        DescriptionState.loadFailed(request("Chest"));
+
+        assertEquals(0, DescriptionState.openPanel("Chest", new Object()).length);
+        assertPanel("backpack summary", DescriptionState.openPanel("Backpack", new Object()));
+    }
+
+    @Test
     void revisitingExactTitlesRestoresTheirPanelsAndFreshResponsesReplaceThem() {
         DescriptionState.openPanel("Your Bazaar Orders", new Object());
         applyPanel("Your Bazaar Orders", "old personal orders");
