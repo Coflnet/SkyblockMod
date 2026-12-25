@@ -11,7 +11,7 @@ import java.util.List;
 public final class LoreLayout {
     public static final List<String> FIELDS = List.of("LBIN", "MEDIAN", "BazaarBuy", "BazaarSell",
             "VOLUME", "CRAFT_COST", "FullCraftCost", "LBIN_KEY", "MEDIAN_KEY", "ITEM_KEY", "TAG",
-            "EnchantCost", "GemValue", "ModifierCost", "ModifierCostList", "SpentOnAhFees",
+            "EnchantCost", "GemValue", "ModifierCost", "ModifierCostList", "SpentOnAhFees", "EstimatedAhFee",
             "KatUpgradeCost", "InstaSellPrice", "PRICE_PAID", "FinderEstimates", "Volatility",
             "LastSoldFor", "TimeToSell", "NpcSellPrice", "ColorCode", "DefaultLore", "AiEstimate", "NONE");
     private final JsonObject original;
