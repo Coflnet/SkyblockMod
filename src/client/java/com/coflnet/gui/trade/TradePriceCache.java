@@ -246,7 +246,11 @@ public final class TradePriceCache {
         } catch (Exception exception) {
             System.out.println("[trade] description refresh failed, " + exception);
             Minecraft.getInstance().execute(() -> {
-                if (isCurrent(request)) uploadGate.failed(System.currentTimeMillis());
+                if (!isCurrent(request)) return;
+                uploadGate.failed(System.currentTimeMillis());
+                if (Minecraft.getInstance().player == request.player && request.player.containerMenu == request.menu
+                        && CoflModClient.isDescriptionResponseCurrent(request.displaySequence))
+                    com.coflnet.core.DescriptionState.loadFailed(request.description);
             });
         }
     }

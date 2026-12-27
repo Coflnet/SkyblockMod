@@ -2066,16 +2066,22 @@ public class CoflModClient implements ClientModInitializer {
         var captured = captureDescriptionRequest(title, items, heldSlot);
         statsAutoClose.noteUploaded(title);
         var request = forceGoalRefresh ? captured.withGoalRefresh() : captured;
-        descriptionQueue.submit(request, response -> {
+        java.util.function.BooleanSupplier stillShown = () -> {
             var current = descriptionScreen(client.gui.screen());
             var currentMenu = current == null ? null : current.getMenu();
-            if (!ownsDisplay || client.player != player || currentMenu != menu
-                    || (menu == null && client.gui.screen() != screen)) return false;
+            return ownsDisplay && client.player == player && currentMenu == menu
+                    && (menu != null || client.gui.screen() == screen);
+        };
+        long sequence = descriptionQueue.nextSequence();
+        descriptionQueue.submit(request, response -> {
+            if (!stillShown.getAsBoolean()) return false;
             com.coflnet.core.DescriptionState.apply(request, response);
             onDescriptionsApplied(title);
             return true;
         }, () -> client.execute(() -> {
             if (client.player == player) knownIds.clear();
+            if (descriptionQueue.isCurrent(sequence) && stillShown.getAsBoolean())
+                com.coflnet.core.DescriptionState.loadFailed(request);
         }));
     }
 
