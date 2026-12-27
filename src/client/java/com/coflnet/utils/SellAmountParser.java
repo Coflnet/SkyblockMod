@@ -1,8 +1,8 @@
 package com.coflnet.utils;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.item.Item;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -18,6 +18,11 @@ public class SellAmountParser {
     // Default high value to trigger protection when parsing fails
     private static final long DEFAULT_PROTECTION_AMOUNT = Long.MAX_VALUE;
     
+    /** The lore as sent by the server, translation mods only change the rendered tooltip. */
+    private static List<Component> serverLore(ItemStack item) {
+        return item.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines();
+    }
+
     /**
      * Extracts the coin amount from "Sell Instantly" items
      * @param item the ItemStack to parse
@@ -25,13 +30,7 @@ public class SellAmountParser {
      */
     public static long extractSellInstantlyAmount(ItemStack item) {
         try {
-            List<Component> tooltip = item.getTooltipLines(
-                Item.TooltipContext.EMPTY,
-                Minecraft.getInstance().player, 
-                net.minecraft.world.item.TooltipFlag.NORMAL
-            );
-            
-            return extractSellInstantlyAmountFromTooltip(tooltip);
+            return extractSellInstantlyAmountFromTooltip(serverLore(item));
         } catch (Exception e) {
             System.out.println("[SellAmountParser] Failed to get tooltip for sell instantly amount: " + e.getMessage());
             return DEFAULT_PROTECTION_AMOUNT;
@@ -45,13 +44,7 @@ public class SellAmountParser {
      */
     public static long extractInventorySackAmount(ItemStack item) {
         try {
-            List<Component> tooltip = item.getTooltipLines(
-                Item.TooltipContext.EMPTY,
-                Minecraft.getInstance().player, 
-                net.minecraft.world.item.TooltipFlag.NORMAL
-            );
-            
-            return extractInventorySackAmountFromTooltip(tooltip);
+            return extractInventorySackAmountFromTooltip(serverLore(item));
         } catch (Exception e) {
             System.out.println("[SellAmountParser] Failed to get tooltip for inventory/sack amount: " + e.getMessage());
             return DEFAULT_PROTECTION_AMOUNT;
@@ -115,14 +108,10 @@ public class SellAmountParser {
         return DEFAULT_PROTECTION_AMOUNT;
     }
     
-    /** The tooltip as plain text for a bug report, or the reason why it is not available. */
+    /** The lore as plain text for a bug report, or the reason why it is not available. */
     public static List<String> tooltipText(ItemStack item) {
         try {
-            return item.getTooltipLines(
-                Item.TooltipContext.EMPTY,
-                Minecraft.getInstance().player,
-                net.minecraft.world.item.TooltipFlag.NORMAL
-            ).stream().map(Component::getString).toList();
+            return serverLore(item).stream().map(Component::getString).toList();
         } catch (Exception e) {
             return List.of("tooltip failed: " + e);
         }

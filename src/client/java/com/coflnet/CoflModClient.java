@@ -2554,7 +2554,7 @@ public class CoflModClient implements ClientModInitializer {
             boolean shouldShowWarning = false;
 
             if (itemName.contains("Sell Instantly")) {
-                sellAmount = com.coflnet.utils.SellAmountParser.extractSellInstantlyAmountFromTooltip(lines);
+                sellAmount = com.coflnet.utils.SellAmountParser.extractSellInstantlyAmount(stack);
                 // Only show warning if we successfully parsed an amount and it's over threshold
                 // Don't show warning for the default protection amount (Long.MAX_VALUE)
                 shouldShowWarning = sellAmount > threshold && sellAmount != com.coflnet.utils.SellAmountParser.getDefaultProtectionAmount();
@@ -2567,7 +2567,7 @@ public class CoflModClient implements ClientModInitializer {
                     lines.add(Component.literal("§8/cofl set sellProtectionThreshold <amount>"));
                 }
             } else if (itemName.contains("Sell Sacks Now") || itemName.contains("Sell Inventory Now")) {
-                sellAmount = com.coflnet.utils.SellAmountParser.extractInventorySackAmountFromTooltip(lines);
+                sellAmount = com.coflnet.utils.SellAmountParser.extractInventorySackAmount(stack);
                 // Only show warning if we successfully parsed an amount and it's over threshold
                 // Don't show warning for the default protection amount (Long.MAX_VALUE)
                 shouldShowWarning = sellAmount > threshold && sellAmount != com.coflnet.utils.SellAmountParser.getDefaultProtectionAmount();
