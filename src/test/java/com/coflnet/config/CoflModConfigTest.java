@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CoflModConfigTest {
@@ -30,5 +31,15 @@ class CoflModConfigTest {
         assertEquals(2, config.tradeListColumns);
         assertEquals(3, config.infoDisplays.size());
         assertEquals(12345, CoflModConfig.load(file.toFile()).sellProtectionThreshold);
+    }
+
+    @Test
+    void coopMembersAreKeptAndDefaultToNone(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("coflmod.json");
+        Files.writeString(file, "{\"tradeListColumns\":2}");
+        assertEquals(Set.of(), CoflModConfig.load(file.toFile()).coopMembers);
+        Files.writeString(file, "{\"coopMembers\":[\"mate\"]}");
+        CoflModConfig.load(file.toFile()); // migrates and rewrites the file
+        assertEquals(Set.of("mate"), CoflModConfig.load(file.toFile()).coopMembers);
     }
 }

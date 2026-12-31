@@ -20,8 +20,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -131,45 +133,29 @@ public abstract class AuctionProtectionMixin {
     }
 
     private Optional<String> getForeignActor(ItemStack stack, String playerNameLower, AuctionScreenMode mode) {
-        var loreComponent = stack.get(DataComponents.LORE);
-        if (loreComponent == null) {
-            return Optional.empty();
+        return AuctionActorParser.coopActor(loreLines(stack), playerNameLower, mode, AngryCoopProtectionManager.coopMembers());
+    }
+
+    private static List<String> loreLines(ItemStack stack) {
+        var lore = stack.get(DataComponents.LORE);
+        return lore == null ? List.of() : lore.lines().stream().map(Component::getString).toList();
+    }
+
+    /** "Manage Auctions" lists the auctions of the whole co-op, so it tells who the members are. */
+    @Inject(method = "removed", at = @At("HEAD"))
+    private void rememberCoopSellers(CallbackInfo ci) {
+        AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
+        var player = Minecraft.getInstance().player;
+        if (player == null || determineScreenMode(stripFormatting(screen.getTitle().getString())) != AuctionScreenMode.SELLER) {
+            return;
         }
-
-        for (Component line : loreComponent.lines()) {
-            String raw = stripFormatting(line.getString());
-            String lower = raw.toLowerCase(Locale.ROOT);
-
-            if (mode == AuctionScreenMode.SELLER) {
-                if (lower.contains("this is your own auction")) {
-                    return Optional.empty();
-                }
-
-                if (lower.startsWith("seller:")) {
-                    String seller = raw.substring("Seller:".length()).trim();
-                    if (!AuctionActorParser.isOwnActor(seller, playerNameLower, mode)) {
-                        return Optional.of(seller.isEmpty() ? "Unknown" : seller);
-                    } else {
-                        return Optional.empty();
-                    }
-                }
-            } else {
-                if (lower.startsWith("bidder:")) {
-                    String bidder = raw.substring("Bidder:".length()).trim();
-                    if (!AuctionActorParser.isOwnActor(bidder, playerNameLower, mode)) {
-                        return Optional.of(bidder.isEmpty() ? "Unknown" : bidder);
-                    } else {
-                        return Optional.empty();
-                    }
-                }
-
-                if (lower.contains("you are the highest bidder")) {
-                    return Optional.empty();
-                }
+        String playerName = player.getGameProfile().name();
+        for (Slot slot : screen.getMenu().slots) {
+            if (slot.container != player.getInventory()) {
+                AuctionActorParser.coopSeller(loreLines(slot.getItem()), playerName)
+                        .ifPresent(AngryCoopProtectionManager::rememberCoopMember);
             }
         }
-
-        return Optional.empty();
     }
 
     private boolean hasForeignEntry(AbstractContainerScreen<?> screen, String playerNameLower, Inventory playerInventory, AuctionScreenMode mode) {

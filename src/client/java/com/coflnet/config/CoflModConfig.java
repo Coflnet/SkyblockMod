@@ -10,7 +10,9 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public class CoflModConfig {
     private static final Gson gson = new Gson();
@@ -30,6 +32,9 @@ public class CoflModConfig {
     public long sellProtectionThreshold = 1000000; // Default: 1 million coins
 
     public boolean angryCoopProtectionEnabled = true;
+
+    // Lower case names of co-op members seen in co-op chat or "Manage Auctions" (see AngryCoopProtectionManager).
+    public Set<String> coopMembers = new LinkedHashSet<>();
 
     // Creating a BIN auction at the price Hypixel pre-filled (10-5000 coins) needs Ctrl held.
     public boolean defaultBinPriceProtectionEnabled = true;

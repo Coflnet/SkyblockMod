@@ -667,6 +667,8 @@ public class CoflModClient implements ClientModInitializer {
             // Capture the full trade-partner name from trade-request chat lines
             // (Hypixel truncates it in the trade window title).
             captureTradePartner(messageText);
+            if (!overlay)
+                rememberCoopChatAuthor(messageText);
             // Skip backend processing for our own display messages to avoid a feedback loop.
             if (!messageText.startsWith(TEXT_TUNNELS_MESSAGE_PREFIX)) {
                 List<String> lines = chatLinesForBackend(message, messageText);
@@ -931,6 +933,12 @@ public class CoflModClient implements ClientModInitializer {
             }
         }
         return lines;
+    }
+
+    /** Co-op chat names the members the angry co-op protection has to tell apart from opposing bidders. */
+    private static void rememberCoopChatAuthor(String message) {
+        com.coflnet.core.AuctionActorParser.coopChatAuthor(message, Minecraft.getInstance().getUser().getName())
+                .ifPresent(com.coflnet.config.AngryCoopProtectionManager::rememberCoopMember);
     }
 
     /**
